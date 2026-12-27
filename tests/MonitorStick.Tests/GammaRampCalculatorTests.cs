@@ -75,4 +75,65 @@ public class GammaRampCalculatorTests
         Assert.True(ramp[511] >= 32768, $"G[255] was {ramp[511]}");
         Assert.True(ramp[767] >= 32768, $"B[255] was {ramp[767]}");
     }
+
+    [Theory]
+    [InlineData(0, 0, 15, 0)]
+    [InlineData(-10, 50, 15, 50)]
+    [InlineData(14, 100, 15, 100)]
+    [InlineData(15, 40, 15, 40)]
+    [InlineData(30, 60, 30, 60)]
+    [InlineData(120, 150, 100, 100)]
+    public void Clamp_ExtendedRange_EnforcesFifteenToHundredBounds(
+        int rawBrightness,
+        int rawWarmth,
+        int expectedBrightness,
+        int expectedWarmth)
+    {
+        var result = GammaRampCalculator.Clamp(new MonitorAdjustment(rawBrightness, rawWarmth), extendedRange: true);
+
+        Assert.Equal(new MonitorAdjustment(expectedBrightness, expectedWarmth), result);
+    }
+
+    [Fact]
+    public void Calculate_ExtendedRange_FifteenPercentFullWarmth_PreservesWarmOrderAboveZero()
+    {
+        ushort[] ramp = GammaRampCalculator.Calculate(new MonitorAdjustment(15, 100), extendedRange: true);
+
+        ushort rTop = ramp[255];
+        ushort gTop = ramp[511];
+        ushort bTop = ramp[767];
+
+        Assert.True(rTop < 32768, $"Expected extended R[255] < 32768, got {rTop}");
+        Assert.True(rTop > gTop, $"Expected R[255] ({rTop}) > G[255] ({gTop})");
+        Assert.True(gTop > bTop, $"Expected G[255] ({gTop}) > B[255] ({bTop})");
+        Assert.True(bTop > 0, $"Expected B[255] > 0, got {bTop}");
+    }
+
+    [Fact]
+    public void Calculate_ExtendedRange_FullBrightnessFullWarmth_StronglyAttenuatesBlueAndGreen()
+    {
+        ushort[] ramp = GammaRampCalculator.Calculate(new MonitorAdjustment(100, 100), extendedRange: true);
+
+        ushort rTop = ramp[255];
+        ushort gTop = ramp[511];
+        ushort bTop = ramp[767];
+
+        Assert.Equal(65535, rTop);
+        Assert.InRange(gTop, 47000, 47500); // ~72 %
+        Assert.InRange(bTop, 19500, 20000); // ~30 %
+        Assert.True(rTop > gTop && gTop > bTop && bTop > 0);
+    }
+
+    [Theory]
+    [InlineData(GammaRangeState.Locked, false, 50)]
+    [InlineData(GammaRangeState.PendingRestart, false, 50)]
+    [InlineData(GammaRangeState.Unlocked, true, 15)]
+    public void GammaRangeStateExtensions_ReturnExpectedBounds(
+        GammaRangeState state,
+        bool expectedExtended,
+        int expectedMinBrightness)
+    {
+        Assert.Equal(expectedExtended, state.IsExtendedActive());
+        Assert.Equal(expectedMinBrightness, state.GetMinBrightnessPercent());
+    }
 }

@@ -81,6 +81,62 @@ public sealed class AppStrings : INotifyPropertyChanged
         ? "Autostart lze zapnout jen ze spuštěného MonitorStick.exe (ne přes dotnet run)."
         : "Autostart can only be enabled from the built MonitorStick.exe (not via dotnet run).";
 
+    public string DeepDimming => IsCzech
+        ? "Hluboké stmívání (15–100 %)"
+        : "Deep dimming (15–100 %)";
+
+    public string DeepDimmingTooltip => IsCzech
+        ? "Odemkne limit jasu Windows pod 50 % (vyžaduje jednorázové potvrzení správce a restart Windows)"
+        : "Unlock Windows brightness limit below 50 % (requires one-time admin approval and Windows restart)";
+
+    public string DeepDimmingPendingRestart => IsCzech
+        ? "Vyžaduje restart Windows"
+        : "Restart Windows to apply";
+
+    public string RestartNow => IsCzech
+        ? "Restartovat nyní"
+        : "Restart now";
+
+    public string RestartNowTooltip => IsCzech
+        ? "Restartuje počítač, aby se odemčený rozsah jasu projevil"
+        : "Restart your PC so the unlocked brightness range takes effect";
+
+    public string RestartConfirmTitle => IsCzech
+        ? "MonitorStick — Restart Windows"
+        : "MonitorStick — Restart Windows";
+
+    public string RestartConfirmMessage => IsCzech
+        ? "Restartovat nyní Windows, aby se projevilo hluboké stmívání (15–100 %)?\n\nUjisti se, že máš uloženou rozdělanou práci."
+        : "Restart Windows now so deep dimming (15–100 %) can take effect?\n\nMake sure your work is saved.";
+
+    public string TrayDeepDimmingUnlock => IsCzech
+        ? "Odemknout hluboké stmívání (15–100 %)..."
+        : "Unlock deep dimming (15–100 %)...";
+
+    public string TrayDeepDimmingPendingRestart => IsCzech
+        ? "Hluboké stmívání: vyžaduje restart"
+        : "Deep dimming: Restart required";
+
+    public string TrayDeepDimmingRestore => IsCzech
+        ? "Vrátit výchozí limit jasu (50–100 %)"
+        : "Restore default brightness limit (50–100 %)";
+
+    public string TrayGammaRangeTitle => IsCzech
+        ? "MonitorStick — Rozsah jasu"
+        : "MonitorStick — Brightness range";
+
+    public string GammaRangeDotnetError => IsCzech
+        ? "Odemčení rozsahu jasu funguje jen ze spuštěného MonitorStick.exe (ne přes dotnet run)."
+        : "Brightness range unlock only works from the built MonitorStick.exe (not via dotnet run).";
+
+    public string GammaRangeError => IsCzech
+        ? "Nepodařilo se upravit nastavení rozsahu jasu ve Windows."
+        : "Could not update the Windows brightness range setting.";
+
+    public string RestartFailedError => IsCzech
+        ? "Nepodařilo se spustit restart Windows. Restartuj prosím počítač ručně."
+        : "Could not start Windows restart. Please restart your PC manually.";
+
     public string GetPresetName(Preset preset)
     {
         ArgumentNullException.ThrowIfNull(preset);

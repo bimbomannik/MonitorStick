@@ -64,7 +64,7 @@ public sealed class MonitorDisplayService : IDisposable
         return result;
     }
 
-    public bool ApplyAdjustment(string deviceName, MonitorAdjustment adjustment)
+    public bool ApplyAdjustment(string deviceName, MonitorAdjustment adjustment, bool extendedRange = false)
     {
         if (string.IsNullOrWhiteSpace(deviceName))
         {
@@ -80,7 +80,7 @@ public sealed class MonitorDisplayService : IDisposable
         try
         {
             BackupOriginalRampIfNeeded(deviceName, hdc);
-            ushort[] ramp = GammaRampCalculator.Calculate(adjustment);
+            ushort[] ramp = GammaRampCalculator.Calculate(adjustment, extendedRange);
             return Gdi32.SetDeviceGammaRamp(hdc, ramp);
         }
         finally
@@ -89,14 +89,14 @@ public sealed class MonitorDisplayService : IDisposable
         }
     }
 
-    public bool ApplyMany(IReadOnlyDictionary<string, MonitorAdjustment> updates)
+    public bool ApplyMany(IReadOnlyDictionary<string, MonitorAdjustment> updates, bool extendedRange = false)
     {
         ArgumentNullException.ThrowIfNull(updates);
 
         bool allSucceeded = true;
         foreach (var (deviceName, adjustment) in updates)
         {
-            if (!ApplyAdjustment(deviceName, adjustment))
+            if (!ApplyAdjustment(deviceName, adjustment, extendedRange))
             {
                 allSucceeded = false;
             }

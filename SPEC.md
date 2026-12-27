@@ -1,4 +1,4 @@
-# Spec: MonitorStick — V1
+# Spec: MonitorStick — V1.2
 
 ## Objective
 
@@ -10,7 +10,7 @@ Vytvořit nativní Windows aplikaci (**MonitorStick**) v **C# + WPF (.NET 8)** p
 **Uživatelské požadavky pro V1:**
 - **Ikona v System Tray (u hodin)** s rychlým vyskakovacím panelem a přepínačem na **Always-on-top** plovoucí widget.
 - **Nezávislé ovládání** každého připojeného monitoru + volba **„Zamknout k sobě“** (sync režim, který drží stejné hodnoty na obou monitorech).
-- **Posuvník jasu** se spodním bezpečnostním limitem **50 %** (rozsah `50–100 %`, nativní limit Windows `SetDeviceGammaRamp` bez zásahu do `HKLM` registru; per-channel spodní limit `0.50` / `32768`, aby Windows nikdy neodmítl teplou ztlumenou rampu).
+- **Posuvník jasu** se spodním bezpečnostním limitem **50 %** ve výchozím režimu (`50–100 %`, nativní limit Windows `SetDeviceGammaRamp` bez zásahu do `HKLM` registru; per-channel spodní limit `0.50` / `32768`) a volitelným jednoklikovým odemčením **hlubokého stmívání (`15–100 %`, V1.2)** přes jednorázové UAC (`HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ICM\GdiIcmGammaRange=256`, per-channel limit `0.08`, viz [SPEC-extended-brightness-range.md](SPEC-extended-brightness-range.md)).
 - **Plynulý posuvník teplého nočního filtru** (rozsah `0–100 %`, od neutrální bílé po teplé noční světlo).
 - **3 rychlé presety:**
   - **Den:** `100 %` jas / `0 %` filtr
@@ -144,7 +144,7 @@ public static class GammaRampCalculator
 - **Never:**
   - Nepoužívat DDC/CI ani WMI pro ovládání jasu (prokazatelně nefungují na HDMI→VGA / vrací `0xC0262582`).
   - Nepoužívat překryvná průhledná okna pro stmívání obrazovky.
-  - Neměnit systémové registry mimo `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` pro volitelný autostart.
+  - Neměnit systémové registry mimo `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` pro volitelný autostart a explicitní jednorázový zápis/smazání `HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ICM\GdiIcmGammaRange` na vyžádání uživatele přes UAC.
   - Nenechávat při ukončení aplikace ztmavenou nebo obarvenou obrazovku.
 
 ## Success Criteria
@@ -162,7 +162,6 @@ public static class GammaRampCalculator
 
 ## Out of Scope (Deferred)
 
-- **Odemčení rozsahu `15–50 %` přes `HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ICM\GdiIcmGammaRange=256`** — odloženo; uživatel se rozhodl nejprve vyzkoušet nativní rozsah `50–100 %` bez zásahu do `HKLM` registru.
 - **Vlastní editace a přidávání presetů** — V1 má 3 pevné presety; uživatelské profily jsou odloženy do V2 pro udržení malého rozsahu.
 - **Automatické přepínání podle času / západu slunce** — odloženo do V2, vyžaduje časovač a konfiguraci lokace/rozvrhu.
 - **Podpora DDC/CI nebo WMI jasu** — vyloučeno kvůli nekompatibilitě převodníku HDMI→VGA a prázdnému WMI výsledku.

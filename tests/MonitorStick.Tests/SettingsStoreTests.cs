@@ -120,6 +120,33 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.True(loaded.IsSynced);
     }
 
+    [Fact]
+    public void SaveAndLoad_ExtendedRange_PreservesSubFiftyBrightnessAndPendingBootTime()
+    {
+        var store = new SettingsStore(_settingsPath);
+        var bootTime = new DateTimeOffset(2026, 12, 27, 9, 30, 0, TimeSpan.Zero);
+        var input = new AppSettings
+        {
+            PendingGammaUnlockUtc = bootTime,
+            Monitors = new Dictionary<string, MonitorAdjustment>
+            {
+                [@"\\.\DISPLAY1"] = new(20, 45),
+                [@"\\.\DISPLAY4"] = new(5, 30),
+            },
+        };
+
+        store.Save(input, extendedRange: true);
+        AppSettings loadedExtended = store.Load(extendedRange: true);
+        AppSettings loadedLocked = store.Load(extendedRange: false);
+
+        Assert.Equal(bootTime, loadedExtended.PendingGammaUnlockUtc);
+        Assert.Equal(new MonitorAdjustment(20, 45), loadedExtended.Monitors[@"\\.\DISPLAY1"]);
+        Assert.Equal(new MonitorAdjustment(15, 30), loadedExtended.Monitors[@"\\.\DISPLAY4"]);
+
+        Assert.Equal(new MonitorAdjustment(50, 45), loadedLocked.Monitors[@"\\.\DISPLAY1"]);
+        Assert.Equal(new MonitorAdjustment(50, 30), loadedLocked.Monitors[@"\\.\DISPLAY4"]);
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_tempDir))

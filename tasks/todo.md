@@ -1,4 +1,41 @@
-# Úkoly: MonitorStick — V1
+# Úkoly: Extended Brightness Range (`15–100 %`) — Delta
+
+> Řazeno podle závislostí podle [plan.md](plan.md) a [SPEC-extended-brightness-range.md](../SPEC-extended-brightness-range.md).
+
+## Vrstva 1 — Čisté jádro (`Core/`)
+
+- [x] **Task D1:** Implementovat `GammaRangeState` a rozšířit `GammaRampCalculator` + `MonitorStateController` o podporu rozsahu `15–100 %` s unit testy.
+  - Acceptance: `GammaRangeState` definuje `Locked`, `PendingRestart` a `Unlocked`; `GammaRampCalculator` podporuje `extendedRange` (`15–100 %`, `MinChannelScale = 0.08`, při `15 % / 100 %` platí `Red > Green > Blue > 0`, výchozí `false` zachovává `50–100 %` a `0.50`); `MonitorStateController.SetExtendedRangeEnabled(false)` okamžitě ořízne všechny monitory pod `50 %` zpět na `50 %` a vrátí změněné položky.
+  - Verify: `dotnet test MonitorStick.sln --verbosity normal`
+  - Files: `src/MonitorStick/Core/GammaRangeState.cs`, `src/MonitorStick/Core/GammaRampCalculator.cs`, `src/MonitorStick/Core/MonitorStateController.cs`, `tests/MonitorStick.Tests/GammaRampCalculatorTests.cs`, `tests/MonitorStick.Tests/MonitorStateControllerTests.cs`
+
+- [x] **Task D2:** Doplnit EN / CZ lokalizační texty pro hluboké stmívání, stav restartu, potvrzovací dialog a Tray menu do `AppStrings` s unit testy.
+  - Acceptance: Všechny nové popisky, tooltipy, chybové/info hlášky i texty potvrzovacího dialogu restartu jsou definované pro `English` i `Czech` a pokryté v `LocalizationTests`.
+  - Verify: `dotnet test MonitorStick.sln --verbosity normal`
+  - Files: `src/MonitorStick/Core/AppStrings.cs`, `tests/MonitorStick.Tests/LocalizationTests.cs`
+
+## Vrstva 2 — Služby (`Services/`)
+
+- [x] **Task D3:** Implementovat `GammaRangeService` (čtení `HKLM` přes `RegistryView.Registry64`, stavový automat s tolerancí ±120 s na boot čas, UAC spuštění `--unlock-gamma-range` / `--lock-gamma-range`, statický CLI handler, restart helper), rozšířit `AppSettings` a `MonitorDisplayService` s unit testy.
+  - Acceptance: `GammaRangeService` správně vyhodnocuje `Locked`, `PendingRestart` a `Unlocked` (včetně již existujícího klíče před instalací), tiše ošetří zrušení UAC (`1223`), odmítne elevaci při `dotnet run`, `AppSettings` bezpečně serializuje `PendingGammaUnlockBootUtc` a `MonitorDisplayService` předává `extendedRange` do `GammaRampCalculator`.
+  - Verify: `dotnet test MonitorStick.sln --verbosity normal`
+  - Files: `src/MonitorStick/Services/AppSettings.cs`, `src/MonitorStick/Services/GammaRangeService.cs`, `src/MonitorStick/Services/MonitorDisplayService.cs`, `tests/MonitorStick.Tests/GammaRangeServiceTests.cs`, `tests/MonitorStick.Tests/SettingsStoreTests.cs`
+
+## Vrstva 3 — UI & integrace (`UI/`, `App.xaml.cs`)
+
+- [x] **Task D4:** Rozšířit `ControlPanelViewModel`, `ControlPanelWindow.xaml(.cs)` a `TrayIconHost` o dynamické `MinBrightnessPercent`, přepínač *Deep dimming (15–100 %)*, stav *„Vyžaduje restart Windows“* s tlačítkem *„Restartovat nyní“* a položku v Tray menu s unit testy ViewModelu.
+  - Acceptance: Posuvník jasu mění `Minimum` mezi `50` a `15` podle `GammaRangeState`; hlavní panel zobrazuje nenápadnou řádku/přepínač a ve stavu `PendingRestart` proužek s tlačítkem *„Restartovat nyní“*; Tray menu obsahuje synchronizovanou položku; přepínání EN/CZ aktualizuje všechny nové texty živě.
+  - Verify: `dotnet test MonitorStick.sln --verbosity normal`
+  - Files: `src/MonitorStick/UI/ControlPanelViewModel.cs`, `src/MonitorStick/UI/ControlPanelWindow.xaml`, `src/MonitorStick/UI/ControlPanelWindow.xaml.cs`, `src/MonitorStick/UI/TrayIconHost.cs`, `tests/MonitorStick.Tests/ControlPanelViewModelTests.cs`
+
+- [x] **Task D5:** Propojit `GammaRangeService` a elevované CLI argumenty v `App.xaml.cs` (zpracování před single-instance mutexem, potvrzovací dialog před restartem PC, sluneční oblouk v aktivním rozsahu) + finální Release build, testy a aktualizace dokumentace.
+  - Acceptance: Elevované spuštění `--unlock-gamma-range` / `--lock-gamma-range` proběhne bez kolize s mutexem a bez UI; kliknutí na *„Restartovat nyní“* vždy vyžaduje potvrzení (`MessageBoxResult.No` jako výchozí); sluneční oblouk plynule využívá `15–100 %` v odemčeném režimu; `dotnet build MonitorStick.sln -c Release` a `dotnet test MonitorStick.sln` projdou bez chyb; `SPEC-extended-brightness-range.md` označena `Status: implemented` a výsledek promítnut do `SPEC.md` a `README.md`.
+  - Verify: `dotnet build MonitorStick.sln -c Release` ; `dotnet test MonitorStick.sln --verbosity normal` + manuální ověření na Windows.
+  - Files: `src/MonitorStick/App.xaml.cs`, `SPEC.md`, `SPEC-extended-brightness-range.md`, `README.md`
+
+---
+
+# Úkoly: MonitorStick — V1 (dokončeno)
 
 > Řazeno podle závislostí podle [plan.md](plan.md) a [SPEC.md](../SPEC.md).
 

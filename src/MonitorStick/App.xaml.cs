@@ -24,6 +24,10 @@ public partial class App : System.Windows.Application
     private MonitorStateController? _stateController;
     private SettingsStore? _settingsStore;
     private AutostartService? _autostartService;
+    private GammaRangeService? _gammaRangeService;
+    private GammaRangeState _gammaRangeState;
+    private bool _isGammaRangeTransitionInProgress;
+    private bool _isExiting;
     private AppSettings? _settings;
     private AppStrings? _strings;
     private TrayIconHost? _trayIconHost;
@@ -40,6 +44,12 @@ public partial class App : System.Windows.Application
     {
         base.OnStartup(e);
 
+        if (GammaRangeService.TryHandleElevatedCommand(e.Args, out int elevatedExitCode))
+        {
+            Shutdown(elevatedExitCode);
+            return;
+        }
+
         _singleInstanceMutex = new Mutex(initiallyOwned: true, MutexName, out _ownsMutex);
         if (!_ownsMutex)
         {
@@ -51,6 +61,7 @@ public partial class App : System.Windows.Application
         _stateController = new MonitorStateController();
         _settingsStore = new SettingsStore();
         _autostartService = new AutostartService();
+        _gammaRangeService = new GammaRangeService();
 
         _saveDebounceTimer = new DispatcherTimer { Interval = SaveDebounceInterval };
         _saveDebounceTimer.Tick += OnSaveDebounceTick;
@@ -63,11 +74,21 @@ public partial class App : System.Windows.Application
         SystemEvents.SessionSwitch += OnSessionSwitch;
         _eventsSubscribed = true;
 
-        _settings = _settingsStore.Load();
+        bool isRegistryUnlocked = _gammaRangeService.IsRegistryUnlocked();
+        _settings = _settingsStore.Load(extendedRange: isRegistryUnlocked);
+        _gammaRangeState = _gammaRangeService.GetState(_settings.PendingGammaUnlockUtc);
+
         AppLanguage initialLanguage = AppLanguageHelper.ParseCode(_settings.Language)
             ?? AppLanguageHelper.DetectDefault();
         _strings = new AppStrings(initialLanguage);
+        _stateController.SetExtendedRangeEnabled(_gammaRangeState.IsExtendedActive());
         _stateController.LoadStates(_settings.IsSynced, _settings.Monitors);
+
+        if (_gammaRangeState != GammaRangeState.PendingRestart && _settings.PendingGammaUnlockUtc.HasValue)
+        {
+            _settings.PendingGammaUnlockUtc = null;
+            ScheduleSaveSettings();
+        }
 
         _viewModel = new ControlPanelViewModel(
             initialSynced: _settings.IsSynced,
@@ -78,7 +99,9 @@ public partial class App : System.Windows.Application
             onAlwaysOnTopChanged: OnAlwaysOnTopChanged,
             onAutostartChanged: OnAutostartChanged,
             onSunArcChanged: OnSunArcChanged,
-            strings: _strings);
+            strings: _strings,
+            initialGammaRangeState: _gammaRangeState,
+            onExtendedRangeToggleRequested: OnExtendedRangeToggleRequested);
 
         // Po startu aplikujeme hned a znovu opožděně (1,2 s / 3,5 s), aby nás nepřepsal start Windows ICM / GPU ovladače.
         ScheduleReapply();
@@ -87,11 +110,13 @@ public partial class App : System.Windows.Application
             _viewModel,
             onPresetSelected: ApplyPreset,
             onExitRequested: Shutdown,
-            onWidgetPositionChanged: OnWidgetPositionChanged);
+            onWidgetPositionChanged: OnWidgetPositionChanged,
+            onRestartNowRequested: OnRestartNowRequested);
 
-        _trayIconHost = new TrayIconHost(_strings);
+        _trayIconHost = new TrayIconHost(_strings, _gammaRangeState);
         _trayIconHost.TogglePanelRequested += ToggleControlPanel;
         _trayIconHost.PresetSelected += ApplyPreset;
+        _trayIconHost.ToggleExtendedRangeRequested += OnTrayToggleExtendedRangeRequested;
         _trayIconHost.LanguageSelected += OnLanguageSelected;
         _trayIconHost.ExitRequested += Shutdown;
 
@@ -103,6 +128,7 @@ public partial class App : System.Windows.Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _isExiting = true;
         CancelReapply();
 
         if (_saveDebounceTimer is not null)
@@ -169,7 +195,7 @@ public partial class App : System.Windows.Application
         foreach (MonitorInfo monitor in _activeMonitors)
         {
             MonitorAdjustment adjustment = _stateController.GetAdjustment(monitor.DeviceName);
-            if (!_displayService.ApplyAdjustment(monitor.DeviceName, adjustment))
+            if (!_displayService.ApplyAdjustment(monitor.DeviceName, adjustment, _stateController.IsExtendedRangeEnabled))
             {
                 allSucceeded = false;
             }
@@ -247,7 +273,7 @@ public partial class App : System.Windows.Application
 
         _lastSunArcAdjustment = null;
         var updates = _stateController.SetAdjustment(deviceName, adjustment);
-        _displayService.ApplyMany(updates);
+        _displayService.ApplyMany(updates, _stateController.IsExtendedRangeEnabled);
         _viewModel.SyncFromController(_stateController.GetAdjustment, _stateController.IsSynced);
         ScheduleSaveSettings();
     }
@@ -264,7 +290,7 @@ public partial class App : System.Windows.Application
         var updates = _stateController.SetSynced(isSynced, sourceDevice);
         if (updates.Count > 0)
         {
-            _displayService.ApplyMany(updates);
+            _displayService.ApplyMany(updates, _stateController.IsExtendedRangeEnabled);
         }
 
         _viewModel.SyncFromController(_stateController.GetAdjustment, _stateController.IsSynced);
@@ -301,6 +327,141 @@ public partial class App : System.Windows.Application
         }
     }
 
+    private void OnTrayToggleExtendedRangeRequested()
+    {
+        if (_gammaRangeState == GammaRangeState.PendingRestart)
+        {
+            OnRestartNowRequested();
+            return;
+        }
+
+        OnExtendedRangeToggleRequested(_gammaRangeState == GammaRangeState.Locked);
+    }
+
+    private async void OnExtendedRangeToggleRequested(bool enable)
+    {
+        if (_isExiting
+            || _isGammaRangeTransitionInProgress
+            || _gammaRangeService is null
+            || _stateController is null
+            || _displayService is null
+            || _viewModel is null
+            || _settings is null)
+        {
+            return;
+        }
+
+        _isGammaRangeTransitionInProgress = true;
+        _viewModel.SetGammaRangeBusy(true);
+        try
+        {
+            // Uvolní aktuální WPF TwoWay setter, aby se i synchronní chyba (např. dotnet run) mohla vizuálně vrátit zpět.
+            await Task.Yield();
+            if (_isExiting || _gammaRangeService is null)
+            {
+                return;
+            }
+
+            GammaRangeChangeResult result = enable
+                ? await _gammaRangeService.RequestUnlockAsync(_strings)
+                : await _gammaRangeService.RequestLockAsync(_strings);
+
+            if (_isExiting
+                || _gammaRangeService is null
+                || _stateController is null
+                || _displayService is null
+                || _viewModel is null
+                || _settings is null)
+            {
+                return;
+            }
+
+            if (result.Status == GammaRangeChangeStatus.Succeeded)
+            {
+                _settings.PendingGammaUnlockUtc = enable
+                    ? DateTimeOffset.UtcNow
+                    : null;
+
+                _gammaRangeState = _gammaRangeService.GetState(_settings.PendingGammaUnlockUtc);
+                var clampedUpdates = _stateController.SetExtendedRangeEnabled(_gammaRangeState.IsExtendedActive());
+                if (clampedUpdates.Count > 0)
+                {
+                    _lastSunArcAdjustment = null;
+                    _displayService.ApplyMany(clampedUpdates, _stateController.IsExtendedRangeEnabled);
+                }
+
+                _viewModel.SetGammaRangeStateSilently(_gammaRangeState);
+                _viewModel.SyncFromController(_stateController.GetAdjustment, _stateController.IsSynced);
+                _trayIconHost?.UpdateGammaRangeState(_gammaRangeState);
+                ScheduleSaveSettings();
+                return;
+            }
+
+            _viewModel.SetGammaRangeStateSilently(_gammaRangeState);
+            _trayIconHost?.UpdateGammaRangeState(_gammaRangeState);
+
+            if (result.Status == GammaRangeChangeStatus.Failed)
+            {
+                string title = _strings?.TrayGammaRangeTitle ?? "MonitorStick — Brightness range";
+                string message = result.ErrorMessage ?? _strings?.GammaRangeError ?? "Could not update the Windows brightness range setting.";
+                _trayIconHost?.ShowInfoBalloon(title, message);
+            }
+        }
+        catch (Exception)
+        {
+            if (!_isExiting)
+            {
+                _viewModel?.SetGammaRangeStateSilently(_gammaRangeState);
+                _trayIconHost?.UpdateGammaRangeState(_gammaRangeState);
+                string title = _strings?.TrayGammaRangeTitle ?? "MonitorStick — Brightness range";
+                string message = _strings?.GammaRangeError ?? "Could not update the Windows brightness range setting.";
+                _trayIconHost?.ShowInfoBalloon(title, message);
+            }
+        }
+        finally
+        {
+            _isGammaRangeTransitionInProgress = false;
+            if (!_isExiting)
+            {
+                _viewModel?.SetGammaRangeBusy(false);
+            }
+        }
+    }
+
+    private void OnRestartNowRequested()
+    {
+        if (_isExiting || _strings is null)
+        {
+            return;
+        }
+
+        MessageBoxResult confirm = _controlPanelWindow is { IsVisible: true } owner
+            ? System.Windows.MessageBox.Show(
+                owner,
+                _strings.RestartConfirmMessage,
+                _strings.RestartConfirmTitle,
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question,
+                MessageBoxResult.No)
+            : System.Windows.MessageBox.Show(
+                _strings.RestartConfirmMessage,
+                _strings.RestartConfirmTitle,
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question,
+                MessageBoxResult.No);
+
+        if (confirm != MessageBoxResult.Yes)
+        {
+            return;
+        }
+
+        FlushSaveSettings();
+        if (!GammaRangeService.RequestSystemRestart())
+        {
+            _trayIconHost?.ShowInfoBalloon(_strings.TrayGammaRangeTitle, _strings.RestartFailedError);
+        }
+    }
+
     private void OnLanguageSelected(AppLanguage language)
     {
         if (_strings is null || _settings is null)
@@ -332,9 +493,10 @@ public partial class App : System.Windows.Application
             return;
         }
 
-        int brightness = (int)Math.Round(100.0 - progress * 50.0);
+        double brightnessSpan = 100.0 - _stateController.MinBrightnessPercent;
+        int brightness = (int)Math.Round(100.0 - progress * brightnessSpan);
         int warmth = (int)Math.Round(progress * 75.0);
-        var adjustment = GammaRampCalculator.Clamp(new MonitorAdjustment(brightness, warmth));
+        var adjustment = GammaRampCalculator.Clamp(new MonitorAdjustment(brightness, warmth), _stateController.IsExtendedRangeEnabled);
 
         if (_lastSunArcAdjustment == adjustment)
         {
@@ -344,7 +506,7 @@ public partial class App : System.Windows.Application
         _lastSunArcAdjustment = adjustment;
         var sunPreset = new Preset("sun-arc", "Sun", adjustment);
         var updates = _stateController.ApplyPreset(sunPreset);
-        _displayService.ApplyMany(updates);
+        _displayService.ApplyMany(updates, _stateController.IsExtendedRangeEnabled);
         _viewModel?.SyncFromController(_stateController.GetAdjustment, _stateController.IsSynced, updateSunProgress: false);
         ScheduleSaveSettings();
     }
@@ -358,7 +520,7 @@ public partial class App : System.Windows.Application
 
         _lastSunArcAdjustment = null;
         var updates = _stateController.ApplyPreset(preset);
-        _displayService.ApplyMany(updates);
+        _displayService.ApplyMany(updates, _stateController.IsExtendedRangeEnabled);
         _viewModel?.SyncFromController(_stateController.GetAdjustment, _stateController.IsSynced);
         ScheduleSaveSettings();
     }
@@ -417,7 +579,7 @@ public partial class App : System.Windows.Application
                 _stateController.GetSnapshot(),
                 StringComparer.OrdinalIgnoreCase);
 
-            _settingsStore.Save(_settings);
+            _settingsStore.Save(_settings, _stateController.IsExtendedRangeEnabled);
             _hasPendingSave = false;
         }
         catch

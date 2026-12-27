@@ -20,6 +20,7 @@ public partial class ControlPanelWindow : Window
     private readonly Action<Preset> _onPresetSelected;
     private readonly Action _onExitRequested;
     private readonly Action<double, double> _onWidgetPositionChanged;
+    private readonly Action? _onRestartNowRequested;
     private bool _allowClose;
     private bool _isDraggingSun;
 
@@ -29,7 +30,8 @@ public partial class ControlPanelWindow : Window
         ControlPanelViewModel viewModel,
         Action<Preset> onPresetSelected,
         Action onExitRequested,
-        Action<double, double> onWidgetPositionChanged)
+        Action<double, double> onWidgetPositionChanged,
+        Action? onRestartNowRequested = null)
     {
         InitializeComponent();
 
@@ -37,6 +39,7 @@ public partial class ControlPanelWindow : Window
         _onPresetSelected = onPresetSelected;
         _onExitRequested = onExitRequested;
         _onWidgetPositionChanged = onWidgetPositionChanged;
+        _onRestartNowRequested = onRestartNowRequested;
         DataContext = viewModel;
 
         BuildSunArcGeometry();
@@ -341,6 +344,11 @@ public partial class ControlPanelWindow : Window
     private void CloseButton_Click(object sender, RoutedEventArgs e)
     {
         Hide();
+    }
+
+    private void RestartNowButton_Click(object sender, RoutedEventArgs e)
+    {
+        _onRestartNowRequested?.Invoke();
     }
 
     private void ExitButton_Click(object sender, RoutedEventArgs e)

@@ -52,13 +52,15 @@ public sealed class MonitorItemViewModel : INotifyPropertyChanged
     private readonly Action<string, MonitorAdjustment> _onAdjustmentChanged;
     private int _brightnessPercent;
     private int _warmthPercent;
-    private bool _suppressNotifications;
+    private bool _isExtendedRange;
+    private int _suppressNotificationDepth;
 
     public MonitorItemViewModel(
         MonitorInfo info,
         MonitorAdjustment initialAdjustment,
         AppStrings strings,
-        Action<string, MonitorAdjustment> onAdjustmentChanged)
+        Action<string, MonitorAdjustment> onAdjustmentChanged,
+        bool isExtendedRange = false)
     {
         DeviceName = info.DeviceName;
         AdapterName = info.AdapterName;
@@ -67,8 +69,9 @@ public sealed class MonitorItemViewModel : INotifyPropertyChanged
         ModelCode = info.ModelCode;
         _strings = strings;
         _onAdjustmentChanged = onAdjustmentChanged;
+        _isExtendedRange = isExtendedRange;
 
-        var clamped = GammaRampCalculator.Clamp(initialAdjustment);
+        var clamped = GammaRampCalculator.Clamp(initialAdjustment, _isExtendedRange);
         _brightnessPercent = clamped.BrightnessPercent;
         _warmthPercent = clamped.WarmthPercent;
     }
@@ -82,13 +85,14 @@ public sealed class MonitorItemViewModel : INotifyPropertyChanged
     public string FriendlyName => _strings.FormatMonitorName(IsPrimary, DisplayNumber, ModelCode);
     public string BrightnessTitle => _strings.Brightness;
     public string WarmthTitle => _strings.Warmth;
+    public int MinBrightnessPercent => GammaRampCalculator.GetMinBrightnessPercent(_isExtendedRange);
 
     public int BrightnessPercent
     {
         get => _brightnessPercent;
         set
         {
-            int clamped = Math.Clamp(value, GammaRampCalculator.MinBrightnessPercent, GammaRampCalculator.MaxBrightnessPercent);
+            int clamped = Math.Clamp(value, MinBrightnessPercent, GammaRampCalculator.MaxBrightnessPercent);
             if (_brightnessPercent == clamped)
             {
                 return;
@@ -129,10 +133,37 @@ public sealed class MonitorItemViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(WarmthTitle));
     }
 
+    public void SetExtendedRange(bool extendedRange)
+    {
+        if (_isExtendedRange == extendedRange)
+        {
+            return;
+        }
+
+        _suppressNotificationDepth++;
+        try
+        {
+            _isExtendedRange = extendedRange;
+            int clamped = Math.Clamp(_brightnessPercent, MinBrightnessPercent, GammaRampCalculator.MaxBrightnessPercent);
+            if (_brightnessPercent != clamped)
+            {
+                _brightnessPercent = clamped;
+                OnPropertyChanged(nameof(BrightnessPercent));
+                OnPropertyChanged(nameof(BrightnessLabel));
+            }
+
+            OnPropertyChanged(nameof(MinBrightnessPercent));
+        }
+        finally
+        {
+            _suppressNotificationDepth--;
+        }
+    }
+
     public void SetSilently(MonitorAdjustment adjustment)
     {
-        var clamped = GammaRampCalculator.Clamp(adjustment);
-        _suppressNotifications = true;
+        var clamped = GammaRampCalculator.Clamp(adjustment, _isExtendedRange);
+        _suppressNotificationDepth++;
         try
         {
             if (_brightnessPercent != clamped.BrightnessPercent)
@@ -151,13 +182,13 @@ public sealed class MonitorItemViewModel : INotifyPropertyChanged
         }
         finally
         {
-            _suppressNotifications = false;
+            _suppressNotificationDepth--;
         }
     }
 
     private void NotifyChanged()
     {
-        if (!_suppressNotifications)
+        if (_suppressNotificationDepth == 0)
         {
             _onAdjustmentChanged(DeviceName, new MonitorAdjustment(_brightnessPercent, _warmthPercent));
         }
@@ -176,12 +207,15 @@ public sealed class ControlPanelViewModel : INotifyPropertyChanged, IDisposable
     private readonly Action<bool> _onAlwaysOnTopChanged;
     private readonly Action<bool> _onAutostartChanged;
     private readonly Action<double> _onSunArcChanged;
+    private readonly Action<bool>? _onExtendedRangeToggleRequested;
 
     private bool _isSynced;
     private bool _isAlwaysOnTop;
     private bool _isAutostartEnabled;
+    private GammaRangeState _gammaRangeState;
+    private bool _isGammaRangeBusy;
     private double _sunProgress;
-    private bool _suppressNotifications;
+    private int _suppressNotificationDepth;
 
     public ControlPanelViewModel(
         bool initialSynced,
@@ -192,7 +226,9 @@ public sealed class ControlPanelViewModel : INotifyPropertyChanged, IDisposable
         Action<bool> onAlwaysOnTopChanged,
         Action<bool> onAutostartChanged,
         Action<double> onSunArcChanged,
-        AppStrings? strings = null)
+        AppStrings? strings = null,
+        GammaRangeState initialGammaRangeState = GammaRangeState.Locked,
+        Action<bool>? onExtendedRangeToggleRequested = null)
     {
         Strings = strings ?? new AppStrings(AppLanguage.English);
         Strings.LanguageChanged += OnLanguageChanged;
@@ -200,11 +236,13 @@ public sealed class ControlPanelViewModel : INotifyPropertyChanged, IDisposable
         _isSynced = initialSynced;
         _isAlwaysOnTop = initialAlwaysOnTop;
         _isAutostartEnabled = initialAutostart;
+        _gammaRangeState = initialGammaRangeState;
         _onAdjustmentChanged = onAdjustmentChanged;
         _onSyncChanged = onSyncChanged;
         _onAlwaysOnTopChanged = onAlwaysOnTopChanged;
         _onAutostartChanged = onAutostartChanged;
         _onSunArcChanged = onSunArcChanged;
+        _onExtendedRangeToggleRequested = onExtendedRangeToggleRequested;
 
         Presets = BuiltInPresets.All.Select(p => new PresetItemViewModel(p, Strings)).ToList();
     }
@@ -246,7 +284,7 @@ public sealed class ControlPanelViewModel : INotifyPropertyChanged, IDisposable
 
             _isSynced = value;
             OnPropertyChanged();
-            if (!_suppressNotifications)
+            if (_suppressNotificationDepth == 0)
             {
                 _onSyncChanged(value);
             }
@@ -266,7 +304,7 @@ public sealed class ControlPanelViewModel : INotifyPropertyChanged, IDisposable
             _isAlwaysOnTop = value;
             OnPropertyChanged();
             OnPropertyChanged(nameof(PinButtonLabel));
-            if (!_suppressNotifications)
+            if (_suppressNotificationDepth == 0)
             {
                 _onAlwaysOnTopChanged(value);
             }
@@ -287,10 +325,81 @@ public sealed class ControlPanelViewModel : INotifyPropertyChanged, IDisposable
 
             _isAutostartEnabled = value;
             OnPropertyChanged();
-            if (!_suppressNotifications)
+            if (_suppressNotificationDepth == 0)
             {
                 _onAutostartChanged(value);
             }
+        }
+    }
+
+    public GammaRangeState GammaRangeState => _gammaRangeState;
+
+    public int MinBrightnessPercent => _gammaRangeState.GetMinBrightnessPercent();
+
+    public bool IsPendingRestart => _gammaRangeState == GammaRangeState.PendingRestart;
+
+    public bool IsGammaRangeBusy => _isGammaRangeBusy;
+
+    public bool IsGammaRangeToggleEnabled => !_isGammaRangeBusy;
+
+    public bool IsExtendedRangeToggleChecked
+    {
+        get => _gammaRangeState is GammaRangeState.Unlocked or GammaRangeState.PendingRestart;
+        set
+        {
+            bool current = IsExtendedRangeToggleChecked;
+            if (current == value)
+            {
+                return;
+            }
+
+            if (_suppressNotificationDepth == 0 && !_isGammaRangeBusy)
+            {
+                _onExtendedRangeToggleRequested?.Invoke(value);
+            }
+
+            OnPropertyChanged();
+        }
+    }
+
+    public void SetGammaRangeBusy(bool busy)
+    {
+        if (_isGammaRangeBusy == busy)
+        {
+            return;
+        }
+
+        _isGammaRangeBusy = busy;
+        OnPropertyChanged(nameof(IsGammaRangeBusy));
+        OnPropertyChanged(nameof(IsGammaRangeToggleEnabled));
+    }
+
+    public void SetGammaRangeStateSilently(GammaRangeState state)
+    {
+        _suppressNotificationDepth++;
+        try
+        {
+            bool changed = _gammaRangeState != state;
+            _gammaRangeState = state;
+            bool extendedActive = state.IsExtendedActive();
+
+            foreach (MonitorItemViewModel monitor in Monitors)
+            {
+                monitor.SetExtendedRange(extendedActive);
+            }
+
+            if (changed)
+            {
+                OnPropertyChanged(nameof(GammaRangeState));
+                OnPropertyChanged(nameof(MinBrightnessPercent));
+                OnPropertyChanged(nameof(IsPendingRestart));
+            }
+
+            OnPropertyChanged(nameof(IsExtendedRangeToggleChecked));
+        }
+        finally
+        {
+            _suppressNotificationDepth--;
         }
     }
 
@@ -310,9 +419,10 @@ public sealed class ControlPanelViewModel : INotifyPropertyChanged, IDisposable
         }
 
         Monitors.Clear();
+        bool extendedActive = _gammaRangeState.IsExtendedActive();
         foreach (MonitorInfo monitor in monitors)
         {
-            Monitors.Add(new MonitorItemViewModel(monitor, getAdjustment(monitor.DeviceName), Strings, _onAdjustmentChanged));
+            Monitors.Add(new MonitorItemViewModel(monitor, getAdjustment(monitor.DeviceName), Strings, _onAdjustmentChanged, extendedActive));
         }
 
         UpdateDerivedVisualState(getAdjustment);
@@ -348,7 +458,7 @@ public sealed class ControlPanelViewModel : INotifyPropertyChanged, IDisposable
 
     public void SyncFromController(Func<string, MonitorAdjustment> getAdjustment, bool isSynced, bool updateSunProgress = true)
     {
-        _suppressNotifications = true;
+        _suppressNotificationDepth++;
         try
         {
             if (_isSynced != isSynced)
@@ -366,13 +476,13 @@ public sealed class ControlPanelViewModel : INotifyPropertyChanged, IDisposable
         }
         finally
         {
-            _suppressNotifications = false;
+            _suppressNotificationDepth--;
         }
     }
 
     public void SetAutostartSilently(bool enabled)
     {
-        _suppressNotifications = true;
+        _suppressNotificationDepth++;
         try
         {
             if (_isAutostartEnabled != enabled)
@@ -383,7 +493,7 @@ public sealed class ControlPanelViewModel : INotifyPropertyChanged, IDisposable
         }
         finally
         {
-            _suppressNotifications = false;
+            _suppressNotificationDepth--;
         }
     }
 
@@ -415,9 +525,10 @@ public sealed class ControlPanelViewModel : INotifyPropertyChanged, IDisposable
 
         var currentAdjustments = Monitors.Select(m => getAdjustment(m.DeviceName)).ToList();
 
+        bool extendedActive = _gammaRangeState.IsExtendedActive();
         foreach (var presetVm in Presets)
         {
-            var expected = GammaRampCalculator.Clamp(presetVm.Preset.Adjustment);
+            var expected = GammaRampCalculator.Clamp(presetVm.Preset.Adjustment, extendedActive);
             presetVm.IsActive = currentAdjustments.All(a => a == expected);
         }
 
@@ -426,7 +537,8 @@ public sealed class ControlPanelViewModel : INotifyPropertyChanged, IDisposable
             double avgBrightness = currentAdjustments.Average(a => a.BrightnessPercent);
             double avgWarmth = currentAdjustments.Average(a => a.WarmthPercent);
 
-            double brightnessFactor = (100.0 - avgBrightness) / 50.0;
+            double brightnessSpan = 100.0 - MinBrightnessPercent;
+            double brightnessFactor = (100.0 - avgBrightness) / brightnessSpan;
             double warmthFactor = avgWarmth / 75.0;
             SunProgress = Math.Clamp(0.65 * brightnessFactor + 0.35 * warmthFactor, 0.0, 1.0);
         }

@@ -127,4 +127,28 @@ public class MonitorStateControllerTests
         Assert.Equal(new MonitorAdjustment(60, 40), controller.GetAdjustment(Display1));
         Assert.Equal(new MonitorAdjustment(60, 40), controller.GetAdjustment(Display4));
     }
+
+    [Fact]
+    public void SetExtendedRangeEnabled_AllowsDownToFifteenAndClampsBackToFiftyWhenDisabled()
+    {
+        var controller = new MonitorStateController();
+        controller.RegisterMonitors([Display1, Display4]);
+
+        controller.SetExtendedRangeEnabled(true);
+        Assert.Equal(15, controller.MinBrightnessPercent);
+
+        controller.SetAdjustment(Display1, new MonitorAdjustment(10, 40));
+        controller.SetAdjustment(Display4, new MonitorAdjustment(70, 20));
+
+        Assert.Equal(new MonitorAdjustment(15, 40), controller.GetAdjustment(Display1));
+        Assert.Equal(new MonitorAdjustment(70, 20), controller.GetAdjustment(Display4));
+
+        var clampedUpdates = controller.SetExtendedRangeEnabled(false);
+
+        Assert.Equal(50, controller.MinBrightnessPercent);
+        Assert.Single(clampedUpdates);
+        Assert.Equal(new MonitorAdjustment(50, 40), clampedUpdates[Display1]);
+        Assert.Equal(new MonitorAdjustment(50, 40), controller.GetAdjustment(Display1));
+        Assert.Equal(new MonitorAdjustment(70, 20), controller.GetAdjustment(Display4));
+    }
 }

@@ -9,5 +9,6 @@ public sealed class AppSettings
     public double? WidgetLeft { get; set; }
     public double? WidgetTop { get; set; }
     public string? Language { get; set; }
+    public DateTimeOffset? PendingGammaUnlockUtc { get; set; }
     public Dictionary<string, MonitorAdjustment> Monitors { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 }

@@ -16,21 +16,25 @@ public sealed class TrayIconHost : IDisposable
 
     private ToolStripMenuItem _openItem = null!;
     private readonly List<(Preset Preset, ToolStripMenuItem Item)> _presetItems = [];
+    private ToolStripMenuItem _gammaRangeItem = null!;
     private ToolStripMenuItem _languageMenuItem = null!;
     private ToolStripMenuItem _langEnglishItem = null!;
     private ToolStripMenuItem _langCzechItem = null!;
     private ToolStripMenuItem _exitItem = null!;
     private Font? _boldMenuFont;
+    private GammaRangeState _gammaRangeState;
     private bool _disposed;
 
     public event Action? TogglePanelRequested;
     public event Action<Preset>? PresetSelected;
+    public event Action? ToggleExtendedRangeRequested;
     public event Action<AppLanguage>? LanguageSelected;
     public event Action? ExitRequested;
 
-    public TrayIconHost(AppStrings strings)
+    public TrayIconHost(AppStrings strings, GammaRangeState initialGammaRangeState = GammaRangeState.Locked)
     {
         _strings = strings;
+        _gammaRangeState = initialGammaRangeState;
         (_icon, _iconHandle) = CreateTrayIcon();
         _contextMenu = BuildContextMenu();
 
@@ -44,6 +48,12 @@ public sealed class TrayIconHost : IDisposable
 
         _notifyIcon.MouseClick += OnNotifyIconMouseClick;
         _strings.LanguageChanged += OnLanguageChanged;
+        ApplyLocalizedTexts();
+    }
+
+    public void UpdateGammaRangeState(GammaRangeState state)
+    {
+        _gammaRangeState = state;
         ApplyLocalizedTexts();
     }
 
@@ -108,6 +118,14 @@ public sealed class TrayIconHost : IDisposable
             item.Text = $"{_strings.GetPresetName(preset)} ({preset.Adjustment.BrightnessPercent} % / {preset.Adjustment.WarmthPercent} %)";
         }
 
+        _gammaRangeItem.Text = _gammaRangeState switch
+        {
+            GammaRangeState.Unlocked => _strings.TrayDeepDimmingRestore,
+            GammaRangeState.PendingRestart => _strings.TrayDeepDimmingPendingRestart,
+            _ => _strings.TrayDeepDimmingUnlock,
+        };
+        _gammaRangeItem.Checked = _gammaRangeState is GammaRangeState.Unlocked or GammaRangeState.PendingRestart;
+
         _languageMenuItem.Text = _strings.TrayLanguage;
         _langEnglishItem.Checked = _strings.Language == AppLanguage.English;
         _langCzechItem.Checked = _strings.Language == AppLanguage.Czech;
@@ -136,6 +154,10 @@ public sealed class TrayIconHost : IDisposable
         }
 
         menu.Items.Add(new ToolStripSeparator());
+
+        _gammaRangeItem = new ToolStripMenuItem();
+        _gammaRangeItem.Click += (_, _) => ToggleExtendedRangeRequested?.Invoke();
+        menu.Items.Add(_gammaRangeItem);
 
         _languageMenuItem = new ToolStripMenuItem();
         _langEnglishItem = new ToolStripMenuItem("English");

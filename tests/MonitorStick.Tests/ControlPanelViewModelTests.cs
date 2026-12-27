@@ -144,4 +144,84 @@ public class ControlPanelViewModelTests
         Assert.Equal(70, vm.Monitors[0].BrightnessPercent);
         Assert.Equal(30, vm.Monitors[0].WarmthPercent);
     }
+
+    [Fact]
+    public void GammaRangeState_UpdatesMinBrightnessPendingFlagAndToggleCallback()
+    {
+        bool? requestedToggle = null;
+        int adjustmentCalls = 0;
+        var controller = new MonitorStateController();
+        controller.RegisterMonitors([Monitor1.DeviceName]);
+
+        using var vm = new ControlPanelViewModel(
+            initialSynced: false,
+            initialAlwaysOnTop: false,
+            initialAutostart: false,
+            onAdjustmentChanged: (_, _) => adjustmentCalls++,
+            onSyncChanged: _ => { },
+            onAlwaysOnTopChanged: _ => { },
+            onAutostartChanged: _ => { },
+            onSunArcChanged: _ => { },
+            initialGammaRangeState: GammaRangeState.Locked,
+            onExtendedRangeToggleRequested: enabled => requestedToggle = enabled);
+
+        vm.RefreshMonitors([Monitor1], controller.GetAdjustment);
+
+        Assert.Equal(50, vm.MinBrightnessPercent);
+        Assert.Equal(50, vm.Monitors[0].MinBrightnessPercent);
+        Assert.False(vm.IsExtendedRangeToggleChecked);
+        Assert.False(vm.IsPendingRestart);
+        Assert.False(vm.IsGammaRangeBusy);
+        Assert.True(vm.IsGammaRangeToggleEnabled);
+
+        vm.IsExtendedRangeToggleChecked = true;
+        Assert.True(requestedToggle);
+
+        requestedToggle = null;
+        vm.SetGammaRangeBusy(true);
+        Assert.True(vm.IsGammaRangeBusy);
+        Assert.False(vm.IsGammaRangeToggleEnabled);
+        vm.IsExtendedRangeToggleChecked = true;
+        Assert.Null(requestedToggle);
+        vm.SetGammaRangeBusy(false);
+        Assert.False(vm.IsGammaRangeBusy);
+        Assert.True(vm.IsGammaRangeToggleEnabled);
+
+        vm.SetGammaRangeStateSilently(GammaRangeState.PendingRestart);
+        Assert.Equal(50, vm.MinBrightnessPercent);
+        Assert.Equal(50, vm.Monitors[0].MinBrightnessPercent);
+        Assert.True(vm.IsExtendedRangeToggleChecked);
+        Assert.True(vm.IsPendingRestart);
+
+        vm.SetGammaRangeStateSilently(GammaRangeState.Unlocked);
+        Assert.Equal(15, vm.MinBrightnessPercent);
+        Assert.Equal(15, vm.Monitors[0].MinBrightnessPercent);
+        Assert.True(vm.IsExtendedRangeToggleChecked);
+        Assert.False(vm.IsPendingRestart);
+
+        vm.Monitors[0].BrightnessPercent = 20;
+        Assert.Equal(20, vm.Monitors[0].BrightnessPercent);
+        Assert.Equal(1, adjustmentCalls);
+
+        // Simulace re-entrantního zápisu ze WPF Slideru při změně MinBrightnessPercent z 15 na 50.
+        var propertyOrder = new List<string?>();
+        vm.Monitors[0].PropertyChanged += (_, e) =>
+        {
+            propertyOrder.Add(e.PropertyName);
+            if (e.PropertyName == nameof(MonitorItemViewModel.MinBrightnessPercent))
+            {
+                vm.Monitors[0].BrightnessPercent = 50;
+            }
+        };
+
+        vm.SetGammaRangeStateSilently(GammaRangeState.Locked);
+        Assert.Equal(50, vm.MinBrightnessPercent);
+        Assert.Equal(50, vm.Monitors[0].BrightnessPercent);
+        Assert.False(vm.IsExtendedRangeToggleChecked);
+        Assert.False(vm.IsPendingRestart);
+        Assert.Equal(1, adjustmentCalls);
+        Assert.True(
+            propertyOrder.IndexOf(nameof(MonitorItemViewModel.BrightnessPercent))
+                < propertyOrder.IndexOf(nameof(MonitorItemViewModel.MinBrightnessPercent)));
+    }
 }

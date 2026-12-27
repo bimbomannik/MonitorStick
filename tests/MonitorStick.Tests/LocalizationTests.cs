@@ -63,6 +63,7 @@ public class LocalizationTests
         Assert.Equal("Primary monitor", strings.FormatMonitorName(true, 1, null));
         Assert.Equal("Monitor 2", strings.FormatMonitorName(false, 2, ""));
         Assert.True(strings.TrayTooltip.Length <= 63);
+        AssertAllStringsNonEmpty(strings);
 
         // Idempotence: nastavení stejného jazyka nesmí vyvolat eventy.
         strings.Language = AppLanguage.English;
@@ -81,7 +82,11 @@ public class LocalizationTests
         Assert.Equal("Hlavní monitor", strings.FormatMonitorName(true, 1, null));
         Assert.Equal("Monitor 2 (FUS07E3)", strings.FormatMonitorName(false, 2, "FUS07E3"));
         Assert.True(strings.TrayTooltip.Length <= 63);
+        AssertAllStringsNonEmpty(strings);
+    }
 
+    private static void AssertAllStringsNonEmpty(AppStrings strings)
+    {
         Assert.All(
             [
                 strings.Pin, strings.Pinned, strings.PinTooltip, strings.CloseToTrayTooltip,
@@ -90,6 +95,12 @@ public class LocalizationTests
                 strings.StartWithWindows, strings.Exit, strings.ExitTooltip, strings.TrayTooltip,
                 strings.TrayOpenControls, strings.TrayExit, strings.TrayLanguage, strings.TrayAutostartTitle,
                 strings.AutostartPathError, strings.AutostartDotnetError,
+                strings.DeepDimming, strings.DeepDimmingTooltip, strings.DeepDimmingPendingRestart,
+                strings.RestartNow, strings.RestartNowTooltip, strings.RestartConfirmTitle,
+                strings.RestartConfirmMessage, strings.TrayDeepDimmingUnlock,
+                strings.TrayDeepDimmingPendingRestart, strings.TrayDeepDimmingRestore,
+                strings.TrayGammaRangeTitle, strings.GammaRangeDotnetError,
+                strings.GammaRangeError, strings.RestartFailedError,
             ],
             value => Assert.False(string.IsNullOrWhiteSpace(value)));
     }

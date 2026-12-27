@@ -3,26 +3,32 @@ namespace MonitorStick.Core;
 public static class GammaRampCalculator
 {
     public const int MinBrightnessPercent = 50;
+    public const int ExtendedMinBrightnessPercent = 15;
     public const int MaxBrightnessPercent = 100;
     public const double MinChannelScale = 0.50;
+    public const double ExtendedMinChannelScale = 0.08;
     public const int RampLength = 256;
     public const int TotalRampEntries = RampLength * 3;
 
-    public static MonitorAdjustment Clamp(MonitorAdjustment adjustment) =>
+    public static int GetMinBrightnessPercent(bool extendedRange) =>
+        extendedRange ? ExtendedMinBrightnessPercent : MinBrightnessPercent;
+
+    public static MonitorAdjustment Clamp(MonitorAdjustment adjustment, bool extendedRange = false) =>
         new(
-            Math.Clamp(adjustment.BrightnessPercent, MinBrightnessPercent, MaxBrightnessPercent),
+            Math.Clamp(adjustment.BrightnessPercent, GetMinBrightnessPercent(extendedRange), MaxBrightnessPercent),
             Math.Clamp(adjustment.WarmthPercent, 0, 100));
 
-    public static ushort[] Calculate(MonitorAdjustment raw)
+    public static ushort[] Calculate(MonitorAdjustment raw, bool extendedRange = false)
     {
-        var adjusted = Clamp(raw);
+        var adjusted = Clamp(raw, extendedRange);
         double brightness = adjusted.BrightnessPercent / 100.0;
         double warmth = adjusted.WarmthPercent / 100.0;
+        double minChannelScale = extendedRange ? ExtendedMinChannelScale : MinChannelScale;
 
-        // Per-channel spodní limit 0.50 (32768) zajišťuje, že Windows SetDeviceGammaRamp rampu přijme i bez HKLM klíče.
-        double redScale = Math.Max(MinChannelScale, brightness);
-        double greenScale = Math.Max(MinChannelScale, brightness * (1.0 - 0.18 * warmth));
-        double blueScale = Math.Max(MinChannelScale, brightness * (1.0 - 0.45 * warmth));
+        // Per-channel spodní limit 0.50 (32768) pro standardní režim bez HKLM klíče; 0.08 při odemčeném rozsahu zachová teplý odstín i na 15 %.
+        double redScale = Math.Max(minChannelScale, brightness);
+        double greenScale = Math.Max(minChannelScale, brightness * (1.0 - 0.28 * warmth));
+        double blueScale = Math.Max(minChannelScale, brightness * (1.0 - 0.70 * warmth));
 
         var ramp = new ushort[TotalRampEntries];
         for (int i = 0; i < RampLength; i++)

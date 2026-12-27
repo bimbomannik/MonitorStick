@@ -30,7 +30,7 @@ public sealed class SettingsStore
             "MonitorStick",
             "settings.json");
 
-    public AppSettings Load()
+    public AppSettings Load(bool extendedRange = false)
     {
         try
         {
@@ -49,7 +49,7 @@ public sealed class SettingsStore
             parsed.WidgetLeft = SanitizeCoordinate(parsed.WidgetLeft);
             parsed.WidgetTop = SanitizeCoordinate(parsed.WidgetTop);
             parsed.Language = SanitizeLanguage(parsed.Language);
-            parsed.Monitors = NormalizeMonitors(parsed.Monitors);
+            parsed.Monitors = NormalizeMonitors(parsed.Monitors, extendedRange);
             return parsed;
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
@@ -58,7 +58,7 @@ public sealed class SettingsStore
         }
     }
 
-    public void Save(AppSettings settings)
+    public void Save(AppSettings settings, bool extendedRange = false)
     {
         ArgumentNullException.ThrowIfNull(settings);
 
@@ -77,7 +77,8 @@ public sealed class SettingsStore
                 WidgetLeft = SanitizeCoordinate(settings.WidgetLeft),
                 WidgetTop = SanitizeCoordinate(settings.WidgetTop),
                 Language = SanitizeLanguage(settings.Language),
-                Monitors = NormalizeMonitors(settings.Monitors),
+                PendingGammaUnlockUtc = settings.PendingGammaUnlockUtc,
+                Monitors = NormalizeMonitors(settings.Monitors, extendedRange),
             };
 
             string json = JsonSerializer.Serialize(normalized, SerializerOptions);
@@ -107,7 +108,8 @@ public sealed class SettingsStore
     }
 
     private static Dictionary<string, MonitorAdjustment> NormalizeMonitors(
-        Dictionary<string, MonitorAdjustment>? source)
+        Dictionary<string, MonitorAdjustment>? source,
+        bool extendedRange)
     {
         var result = new Dictionary<string, MonitorAdjustment>(StringComparer.OrdinalIgnoreCase);
         if (source is null)
@@ -122,7 +124,7 @@ public sealed class SettingsStore
                 continue;
             }
 
-            result[deviceName] = GammaRampCalculator.Clamp(adjustment);
+            result[deviceName] = GammaRampCalculator.Clamp(adjustment, extendedRange);
         }
 
         return result;
