@@ -13,7 +13,7 @@
 |---|---|
 | **Works without DDC/CI or WMI** | Dims HDMI-to-VGA monitors, docks, laptops, and older panels via GPU gamma ramps (`SetDeviceGammaRamp`). Also lets PWM-sensitive users keep hardware backlight at 100% flicker-free and dim through the GPU. |
 | **Deep night dimming (`15–100%`)** | One-click unlock for Windows' built-in 50% gamma floor (`GdiIcmGammaRange=256`). Runs as a normal non-admin app and reverts to `50–100%` anytime. |
-| **Separate blue-light filter (`0–100%`)** | Independent warmth slider (separate from brightness) that reduces blue light by up to 70% with zero transparent overlay windows. |
+| **Separate blue-light filter (`0–100%`)** | Independent warmth slider (separate from brightness) that shifts to a warm amber tint and cuts blue light by up to 72% with zero transparent overlay windows. |
 
 ## Why MonitorStick?
 
@@ -53,7 +53,7 @@ When you want darker night levels, flip **Deep dimming (15–100 %)** in the pan
 
 1. MonitorStick launches a short one-time UAC helper (`MonitorStick.exe --unlock-gamma-range`) to set `HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ICM\GdiIcmGammaRange = 256`. The main app never runs permanently as administrator.
 2. Windows reads this key on boot, so the panel shows a **Restart Windows to apply** banner with a confirmed **Restart now** button.
-3. After rebooting, the brightness sliders and sun-arc automatically expand to `15–100%`, and the blue-light filter reaches full strength (up to 70% blue reduction).
+3. After rebooting, the brightness sliders and sun-arc automatically expand to `15–100%`, and the blue-light filter reaches full strength (up to 72% blue reduction).
 4. Want the Windows default back? Flip the toggle off. MonitorStick deletes the key via UAC and safely clamps brightness back to `50–100%`.
 
 <!--

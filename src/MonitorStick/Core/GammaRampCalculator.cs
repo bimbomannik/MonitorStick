@@ -27,8 +27,8 @@ public static class GammaRampCalculator
 
         // Per-channel spodní limit 0.50 (32768) pro standardní režim bez HKLM klíče; 0.08 při odemčeném rozsahu zachová teplý odstín i na 15 %.
         double redScale = Math.Max(minChannelScale, brightness);
-        double greenScale = Math.Max(minChannelScale, brightness * (1.0 - 0.28 * warmth));
-        double blueScale = Math.Max(minChannelScale, brightness * (1.0 - 0.70 * warmth));
+        double greenScale = Math.Max(minChannelScale, brightness * (1.0 - 0.42 * warmth));
+        double blueScale = Math.Max(minChannelScale, brightness * (1.0 - 0.72 * warmth));
 
         var ramp = new ushort[TotalRampEntries];
         for (int i = 0; i < RampLength; i++)

@@ -119,8 +119,8 @@ public class GammaRampCalculatorTests
         ushort bTop = ramp[767];
 
         Assert.Equal(65535, rTop);
-        Assert.InRange(gTop, 47000, 47500); // ~72 %
-        Assert.InRange(bTop, 19500, 20000); // ~30 %
+        Assert.InRange(gTop, 37800, 38200); // ~58 % (warm amber without green cast)
+        Assert.InRange(bTop, 18100, 18600); // ~28 %
         Assert.True(rTop > gTop && gTop > bTop && bTop > 0);
     }
 
