@@ -267,7 +267,7 @@
                                   IsChecked="{Binding IsAlwaysOnTop, Mode=TwoWay}"
                                   Style="{StaticResource PinToggleStyle}"
                                   Margin="0,0,6,0"
-                                  ToolTip="Přepnout mezi vyskakovacím panelem a plovoucím oknem Always-on-top" />
+                                  ToolTip="{Binding Strings.PinTooltip}" />
 
                     <Button Grid.Column="2"
                             Content="×"
@@ -276,7 +276,7 @@
                             Height="24"
                             FontSize="15"
                             Style="{StaticResource SubtleButtonStyle}"
-                            ToolTip="Skrýt do lišty u hodin" />
+                            ToolTip="{Binding Strings.CloseToTrayTooltip}" />
                 </Grid>
             </Border>
 
@@ -285,7 +285,7 @@
                   Height="162"
                   ClipToBounds="True"
                   Cursor="Hand"
-                  ToolTip="Táhni slunce z východu na západ pro plynulou změnu jasu a teploty"
+                  ToolTip="{Binding Strings.SkyArcTooltip}"
                   MouseLeftButtonDown="SkyHero_MouseLeftButtonDown"
                   MouseMove="SkyHero_MouseMove"
                   MouseLeftButtonUp="SkyHero_MouseLeftButtonUp">
@@ -404,14 +404,14 @@
 
                 <!-- Přepínač Zamknout k sobě -->
                 <Grid Margin="2,0,2,12">
-                    <TextBlock Text="Zamknout k sobě"
+                    <TextBlock Text="{Binding Strings.LockTogether}"
                                Foreground="{StaticResource TextPrimary}"
                                FontSize="12.5"
                                VerticalAlignment="Center" />
                     <CheckBox IsChecked="{Binding IsSynced, Mode=TwoWay}"
                               HorizontalAlignment="Right"
                               Style="{StaticResource ToggleSwitchStyle}"
-                              ToolTip="Ovládat oba monitory současně" />
+                              ToolTip="{Binding Strings.LockTogetherTooltip}" />
                 </Grid>
 
                 <!-- Karty jednotlivých monitorů -->
@@ -442,12 +442,12 @@
                                     <!-- Řádek Jas -->
                                     <Grid Margin="0,0,0,6">
                                         <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="72" />
+                                            <ColumnDefinition Width="86" />
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="38" />
                                         </Grid.ColumnDefinitions>
 
-                                        <TextBlock Text="☀ Jas"
+                                        <TextBlock Text="{Binding BrightnessTitle}"
                                                    Foreground="{StaticResource TextMuted}"
                                                    FontSize="11.5"
                                                    VerticalAlignment="Center" />
@@ -470,12 +470,12 @@
                                     <!-- Řádek Teplý filtr -->
                                     <Grid>
                                         <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="72" />
+                                            <ColumnDefinition Width="86" />
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="38" />
                                         </Grid.ColumnDefinitions>
 
-                                        <TextBlock Text="◐ Filtr"
+                                        <TextBlock Text="{Binding WarmthTitle}"
                                                    Foreground="{StaticResource TextMuted}"
                                                    FontSize="11.5"
                                                    VerticalAlignment="Center" />
@@ -507,7 +507,7 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
 
-                    <CheckBox Content="Spouštět s Windows"
+                    <CheckBox Content="{Binding Strings.StartWithWindows}"
                               IsChecked="{Binding IsAutostartEnabled, Mode=TwoWay}"
                               Foreground="{StaticResource TextMuted}"
                               FontSize="11.5"
@@ -515,11 +515,11 @@
                               Cursor="Hand" />
 
                     <Button Grid.Column="1"
-                            Content="Ukončit"
+                            Content="{Binding Strings.Exit}"
                             Click="ExitButton_Click"
                             FontSize="11.5"
                             Style="{StaticResource SubtleButtonStyle}"
-                            ToolTip="Ukončí MonitorStick a obnoví původní jas monitorů" />
+                            ToolTip="{Binding Strings.ExitTooltip}" />
                 </Grid>
             </StackPanel>
         </StackPanel>

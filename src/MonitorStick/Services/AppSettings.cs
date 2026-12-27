@@ -8,5 +8,6 @@ public sealed class AppSettings
     public bool AlwaysOnTopWidget { get; set; }
     public double? WidgetLeft { get; set; }
     public double? WidgetTop { get; set; }
+    public string? Language { get; set; }
     public Dictionary<string, MonitorAdjustment> Monitors { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 }

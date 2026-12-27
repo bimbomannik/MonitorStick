@@ -4,7 +4,13 @@ using MonitorStick.Interop;
 
 namespace MonitorStick.Services;
 
-public sealed record MonitorInfo(string DeviceName, string FriendlyName, string AdapterName, bool IsPrimary);
+public sealed record MonitorInfo(
+    string DeviceName,
+    string FriendlyName,
+    string AdapterName,
+    bool IsPrimary,
+    int DisplayNumber = 1,
+    string? ModelCode = null);
 
 public sealed class MonitorDisplayService : IDisposable
 {
@@ -46,12 +52,13 @@ public sealed class MonitorDisplayService : IDisposable
                 shortCode = ExtractMonitorCode(monitor.DeviceID);
             }
 
-            string baseLabel = isPrimary ? "Hlavní monitor" : $"Monitor {nextSecondaryNumber++}";
+            int displayNumber = isPrimary ? 1 : nextSecondaryNumber++;
+            string baseLabel = isPrimary ? "Primary monitor" : $"Monitor {displayNumber}";
             string friendlyName = string.IsNullOrWhiteSpace(shortCode)
                 ? baseLabel
                 : $"{baseLabel} ({shortCode})";
 
-            result.Add(new MonitorInfo(adapter.DeviceName, friendlyName, adapter.DeviceString, isPrimary));
+            result.Add(new MonitorInfo(adapter.DeviceName, friendlyName, adapter.DeviceString, isPrimary, displayNumber, shortCode));
         }
 
         return result;
@@ -180,6 +187,11 @@ public sealed class MonitorDisplayService : IDisposable
 
         string rest = deviceId[prefix.Length..];
         int separatorIndex = rest.IndexOf('\\');
+        if (separatorIndex == 0)
+        {
+            return null;
+        }
+
         return separatorIndex > 0 ? rest[..separatorIndex] : rest;
     }
 }

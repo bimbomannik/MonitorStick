@@ -8,15 +8,17 @@ namespace MonitorStick.UI;
 
 public sealed class PresetItemViewModel : INotifyPropertyChanged
 {
+    private readonly AppStrings _strings;
     private bool _isActive;
 
-    public PresetItemViewModel(Preset preset)
+    public PresetItemViewModel(Preset preset, AppStrings strings)
     {
         Preset = preset;
+        _strings = strings;
     }
 
     public Preset Preset { get; }
-    public string DisplayName => Preset.DisplayName;
+    public string DisplayName => _strings.GetPresetName(Preset);
 
     public bool IsActive
     {
@@ -33,6 +35,11 @@ public sealed class PresetItemViewModel : INotifyPropertyChanged
         }
     }
 
+    public void RefreshLocalizedLabels()
+    {
+        OnPropertyChanged(nameof(DisplayName));
+    }
+
     public event PropertyChangedEventHandler? PropertyChanged;
 
     private void OnPropertyChanged([CallerMemberName] string? propertyName = null) =>
@@ -41,6 +48,7 @@ public sealed class PresetItemViewModel : INotifyPropertyChanged
 
 public sealed class MonitorItemViewModel : INotifyPropertyChanged
 {
+    private readonly AppStrings _strings;
     private readonly Action<string, MonitorAdjustment> _onAdjustmentChanged;
     private int _brightnessPercent;
     private int _warmthPercent;
@@ -49,11 +57,15 @@ public sealed class MonitorItemViewModel : INotifyPropertyChanged
     public MonitorItemViewModel(
         MonitorInfo info,
         MonitorAdjustment initialAdjustment,
+        AppStrings strings,
         Action<string, MonitorAdjustment> onAdjustmentChanged)
     {
         DeviceName = info.DeviceName;
-        FriendlyName = info.FriendlyName;
         AdapterName = info.AdapterName;
+        IsPrimary = info.IsPrimary;
+        DisplayNumber = info.DisplayNumber;
+        ModelCode = info.ModelCode;
+        _strings = strings;
         _onAdjustmentChanged = onAdjustmentChanged;
 
         var clamped = GammaRampCalculator.Clamp(initialAdjustment);
@@ -62,8 +74,14 @@ public sealed class MonitorItemViewModel : INotifyPropertyChanged
     }
 
     public string DeviceName { get; }
-    public string FriendlyName { get; }
     public string AdapterName { get; }
+    public bool IsPrimary { get; }
+    public int DisplayNumber { get; }
+    public string? ModelCode { get; }
+
+    public string FriendlyName => _strings.FormatMonitorName(IsPrimary, DisplayNumber, ModelCode);
+    public string BrightnessTitle => _strings.Brightness;
+    public string WarmthTitle => _strings.Warmth;
 
     public int BrightnessPercent
     {
@@ -103,6 +121,13 @@ public sealed class MonitorItemViewModel : INotifyPropertyChanged
 
     public string BrightnessLabel => $"{_brightnessPercent} %";
     public string WarmthLabel => $"{_warmthPercent} %";
+
+    public void RefreshLocalizedLabels()
+    {
+        OnPropertyChanged(nameof(FriendlyName));
+        OnPropertyChanged(nameof(BrightnessTitle));
+        OnPropertyChanged(nameof(WarmthTitle));
+    }
 
     public void SetSilently(MonitorAdjustment adjustment)
     {
@@ -144,7 +169,7 @@ public sealed class MonitorItemViewModel : INotifyPropertyChanged
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
 }
 
-public sealed class ControlPanelViewModel : INotifyPropertyChanged
+public sealed class ControlPanelViewModel : INotifyPropertyChanged, IDisposable
 {
     private readonly Action<string, MonitorAdjustment> _onAdjustmentChanged;
     private readonly Action<bool> _onSyncChanged;
@@ -166,8 +191,12 @@ public sealed class ControlPanelViewModel : INotifyPropertyChanged
         Action<bool> onSyncChanged,
         Action<bool> onAlwaysOnTopChanged,
         Action<bool> onAutostartChanged,
-        Action<double> onSunArcChanged)
+        Action<double> onSunArcChanged,
+        AppStrings? strings = null)
     {
+        Strings = strings ?? new AppStrings(AppLanguage.English);
+        Strings.LanguageChanged += OnLanguageChanged;
+
         _isSynced = initialSynced;
         _isAlwaysOnTop = initialAlwaysOnTop;
         _isAutostartEnabled = initialAutostart;
@@ -177,8 +206,10 @@ public sealed class ControlPanelViewModel : INotifyPropertyChanged
         _onAutostartChanged = onAutostartChanged;
         _onSunArcChanged = onSunArcChanged;
 
-        Presets = BuiltInPresets.All.Select(p => new PresetItemViewModel(p)).ToList();
+        Presets = BuiltInPresets.All.Select(p => new PresetItemViewModel(p, Strings)).ToList();
     }
+
+    public AppStrings Strings { get; }
 
     public ObservableCollection<MonitorItemViewModel> Monitors { get; } = [];
 
@@ -242,7 +273,7 @@ public sealed class ControlPanelViewModel : INotifyPropertyChanged
         }
     }
 
-    public string PinButtonLabel => _isAlwaysOnTop ? "Připnuto" : "Připnout";
+    public string PinButtonLabel => _isAlwaysOnTop ? Strings.Pinned : Strings.Pin;
 
     public bool IsAutostartEnabled
     {
@@ -272,13 +303,47 @@ public sealed class ControlPanelViewModel : INotifyPropertyChanged
 
     public void RefreshMonitors(IReadOnlyList<MonitorInfo> monitors, Func<string, MonitorAdjustment> getAdjustment)
     {
+        if (HasSameMonitorList(monitors))
+        {
+            SyncFromController(getAdjustment, _isSynced);
+            return;
+        }
+
         Monitors.Clear();
         foreach (MonitorInfo monitor in monitors)
         {
-            Monitors.Add(new MonitorItemViewModel(monitor, getAdjustment(monitor.DeviceName), _onAdjustmentChanged));
+            Monitors.Add(new MonitorItemViewModel(monitor, getAdjustment(monitor.DeviceName), Strings, _onAdjustmentChanged));
         }
 
         UpdateDerivedVisualState(getAdjustment);
+    }
+
+    public void Dispose()
+    {
+        Strings.LanguageChanged -= OnLanguageChanged;
+    }
+
+    private bool HasSameMonitorList(IReadOnlyList<MonitorInfo> monitors)
+    {
+        if (Monitors.Count != monitors.Count)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < monitors.Count; i++)
+        {
+            MonitorItemViewModel existing = Monitors[i];
+            MonitorInfo incoming = monitors[i];
+            if (!string.Equals(existing.DeviceName, incoming.DeviceName, StringComparison.OrdinalIgnoreCase)
+                || existing.IsPrimary != incoming.IsPrimary
+                || existing.DisplayNumber != incoming.DisplayNumber
+                || !string.Equals(existing.ModelCode, incoming.ModelCode, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     public void SyncFromController(Func<string, MonitorAdjustment> getAdjustment, bool isSynced, bool updateSunProgress = true)
@@ -319,6 +384,20 @@ public sealed class ControlPanelViewModel : INotifyPropertyChanged
         finally
         {
             _suppressNotifications = false;
+        }
+    }
+
+    private void OnLanguageChanged(AppLanguage _)
+    {
+        OnPropertyChanged(nameof(PinButtonLabel));
+        foreach (var preset in Presets)
+        {
+            preset.RefreshLocalizedLabels();
+        }
+
+        foreach (var monitor in Monitors)
+        {
+            monitor.RefreshLocalizedLabels();
         }
     }
 

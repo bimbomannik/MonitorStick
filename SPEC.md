@@ -18,6 +18,7 @@ Vytvořit nativní Windows aplikaci (**MonitorStick**) v **C# + WPF (.NET 8)** p
   - **Noc:** `60 %` jas / `40 %` filtr
 - **Technologie stmívání:** Výhradně **gamma rampa** grafické karty (`SetDeviceGammaRamp` v `gdi32.dll`) pro jas i barevnou teplotu, bez překryvných průhledných oken.
 - **Paměť a bezpečné ukončení:** Poslední nastavení se ukládá do `%AppData%\MonitorStick\settings.json` a načítá po startu; při úplném ukončení aplikace se gamma rampa obou monitorů bezpečně resetuje na výchozí lineární stav (`100 %` jas, `0 %` filtr).
+- **Lokalizace (`EN / CZ` — V1.1):** Nativně anglické rozhraní s automatickou detekcí češtiny při prvním spuštění (`CultureInfo.CurrentUICulture`) a nenápadným živým přepínačem jazyka (**Language → English / Čeština**) v kontextovém menu System Tray. Volba se ukládá do `settings.json`.
 - **Volitelný autostart s Windows** přes registr `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`.
 - **Klávesové zkratky jasu:** Pokus o napojení na stávající klávesy jasu notebooku (`Fn+jas`). Ve spike testu se ověří, zda je Windows propouští mimo BIOS/EC; pokud ne, v V1 zůstane ovládání myší (případný fallback globální zkratkou až po schválení uživatelem).
 
@@ -166,7 +167,6 @@ public static class GammaRampCalculator
 - **Automatické přepínání podle času / západu slunce** — odloženo do V2, vyžaduje časovač a konfiguraci lokace/rozvrhu.
 - **Podpora DDC/CI nebo WMI jasu** — vyloučeno kvůli nekompatibilitě převodníku HDMI→VGA a prázdnému WMI výsledku.
 - **Profily pro jednotlivé aplikace** (např. jiný jas pro hry nebo editor) — odloženo do V2.
-- **Vícejazyčné UI** — V1 bude pouze v češtině; lokalizace odložena do V2.
 
 ## Open Questions
 

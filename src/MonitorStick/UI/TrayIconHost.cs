@@ -8,31 +8,43 @@ namespace MonitorStick.UI;
 
 public sealed class TrayIconHost : IDisposable
 {
+    private readonly AppStrings _strings;
     private readonly NotifyIcon _notifyIcon;
     private readonly ContextMenuStrip _contextMenu;
     private readonly Icon _icon;
     private readonly IntPtr _iconHandle;
+
+    private ToolStripMenuItem _openItem = null!;
+    private readonly List<(Preset Preset, ToolStripMenuItem Item)> _presetItems = [];
+    private ToolStripMenuItem _languageMenuItem = null!;
+    private ToolStripMenuItem _langEnglishItem = null!;
+    private ToolStripMenuItem _langCzechItem = null!;
+    private ToolStripMenuItem _exitItem = null!;
     private Font? _boldMenuFont;
     private bool _disposed;
 
     public event Action? TogglePanelRequested;
     public event Action<Preset>? PresetSelected;
+    public event Action<AppLanguage>? LanguageSelected;
     public event Action? ExitRequested;
 
-    public TrayIconHost()
+    public TrayIconHost(AppStrings strings)
     {
+        _strings = strings;
         (_icon, _iconHandle) = CreateTrayIcon();
         _contextMenu = BuildContextMenu();
 
         _notifyIcon = new NotifyIcon
         {
             Icon = _icon,
-            Text = "MonitorStick — Jas a noční filtr",
+            Text = _strings.TrayTooltip,
             ContextMenuStrip = _contextMenu,
             Visible = true,
         };
 
         _notifyIcon.MouseClick += OnNotifyIconMouseClick;
+        _strings.LanguageChanged += OnLanguageChanged;
+        ApplyLocalizedTexts();
     }
 
     public void ShowInfoBalloon(string title, string text)
@@ -53,6 +65,7 @@ public sealed class TrayIconHost : IDisposable
         }
 
         _disposed = true;
+        _strings.LanguageChanged -= OnLanguageChanged;
         _notifyIcon.MouseClick -= OnNotifyIconMouseClick;
         _notifyIcon.Visible = false;
         _notifyIcon.Dispose();
@@ -75,32 +88,67 @@ public sealed class TrayIconHost : IDisposable
         }
     }
 
+    private void OnLanguageChanged(AppLanguage _)
+    {
+        ApplyLocalizedTexts();
+    }
+
+    private void ApplyLocalizedTexts()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _notifyIcon.Text = _strings.TrayTooltip;
+        _openItem.Text = _strings.TrayOpenControls;
+
+        foreach (var (preset, item) in _presetItems)
+        {
+            item.Text = $"{_strings.GetPresetName(preset)} ({preset.Adjustment.BrightnessPercent} % / {preset.Adjustment.WarmthPercent} %)";
+        }
+
+        _languageMenuItem.Text = _strings.TrayLanguage;
+        _langEnglishItem.Checked = _strings.Language == AppLanguage.English;
+        _langCzechItem.Checked = _strings.Language == AppLanguage.Czech;
+        _exitItem.Text = _strings.TrayExit;
+    }
+
     private ContextMenuStrip BuildContextMenu()
     {
         var menu = new ContextMenuStrip();
 
-        var openItem = new ToolStripMenuItem("Otevřít ovládání");
-        _boldMenuFont = new Font(openItem.Font, FontStyle.Bold);
-        openItem.Font = _boldMenuFont;
-        openItem.Click += (_, _) => TogglePanelRequested?.Invoke();
-        menu.Items.Add(openItem);
+        _openItem = new ToolStripMenuItem();
+        _boldMenuFont = new Font(_openItem.Font, FontStyle.Bold);
+        _openItem.Font = _boldMenuFont;
+        _openItem.Click += (_, _) => TogglePanelRequested?.Invoke();
+        menu.Items.Add(_openItem);
 
         menu.Items.Add(new ToolStripSeparator());
 
         foreach (Preset preset in BuiltInPresets.All)
         {
             var captured = preset;
-            var label = $"{preset.DisplayName} ({preset.Adjustment.BrightnessPercent} % / {preset.Adjustment.WarmthPercent} %)";
-            var item = new ToolStripMenuItem(label);
+            var item = new ToolStripMenuItem();
             item.Click += (_, _) => PresetSelected?.Invoke(captured);
+            _presetItems.Add((preset, item));
             menu.Items.Add(item);
         }
 
         menu.Items.Add(new ToolStripSeparator());
 
-        var exitItem = new ToolStripMenuItem("Ukončit MonitorStick");
-        exitItem.Click += (_, _) => ExitRequested?.Invoke();
-        menu.Items.Add(exitItem);
+        _languageMenuItem = new ToolStripMenuItem();
+        _langEnglishItem = new ToolStripMenuItem("English");
+        _langEnglishItem.Click += (_, _) => LanguageSelected?.Invoke(AppLanguage.English);
+        _langCzechItem = new ToolStripMenuItem("Čeština");
+        _langCzechItem.Click += (_, _) => LanguageSelected?.Invoke(AppLanguage.Czech);
+        _languageMenuItem.DropDownItems.Add(_langEnglishItem);
+        _languageMenuItem.DropDownItems.Add(_langCzechItem);
+        menu.Items.Add(_languageMenuItem);
+
+        _exitItem = new ToolStripMenuItem();
+        _exitItem.Click += (_, _) => ExitRequested?.Invoke();
+        menu.Items.Add(_exitItem);
 
         return menu;
     }

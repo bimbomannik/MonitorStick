@@ -6,8 +6,8 @@ namespace MonitorStick.Tests;
 
 public class ControlPanelViewModelTests
 {
-    private static readonly MonitorInfo Monitor1 = new(@"\\.\DISPLAY1", "Hlavní monitor (CMN1521)", "Intel UHD", true);
-    private static readonly MonitorInfo Monitor2 = new(@"\\.\DISPLAY4", "Monitor 2 (FUS07E3)", "NVIDIA RTX", false);
+    private static readonly MonitorInfo Monitor1 = new(@"\\.\DISPLAY1", "Hlavní monitor (CMN1521)", "Intel UHD", true, 1, "CMN1521");
+    private static readonly MonitorInfo Monitor2 = new(@"\\.\DISPLAY4", "Monitor 2 (FUS07E3)", "NVIDIA RTX", false, 2, "FUS07E3");
 
     [Fact]
     public void SyncFromController_HighlightsMatchingPresetAndDoesNotFireCallbacks()
@@ -83,5 +83,65 @@ public class ControlPanelViewModelTests
         vm.RefreshMonitors([Monitor1, Monitor2], controller.GetAdjustment);
 
         Assert.All(vm.Presets, p => Assert.False(p.IsActive));
+    }
+
+    [Fact]
+    public void ChangingLanguage_UpdatesLocalizedLabelsLive()
+    {
+        var strings = new AppStrings(AppLanguage.English);
+        var controller = new MonitorStateController();
+        controller.RegisterMonitors([Monitor1.DeviceName, Monitor2.DeviceName]);
+
+        var vm = new ControlPanelViewModel(
+            initialSynced: false,
+            initialAlwaysOnTop: false,
+            initialAutostart: false,
+            onAdjustmentChanged: (_, _) => { },
+            onSyncChanged: _ => { },
+            onAlwaysOnTopChanged: _ => { },
+            onAutostartChanged: _ => { },
+            onSunArcChanged: _ => { },
+            strings: strings);
+
+        vm.RefreshMonitors([Monitor1, Monitor2], controller.GetAdjustment);
+
+        Assert.Equal("Pin", vm.PinButtonLabel);
+        Assert.Equal("Day", vm.Presets[0].DisplayName);
+        Assert.Equal("Primary monitor (CMN1521)", vm.Monitors[0].FriendlyName);
+        Assert.Equal("☀ Brightness", vm.Monitors[0].BrightnessTitle);
+
+        strings.Language = AppLanguage.Czech;
+
+        Assert.Equal("Připnout", vm.PinButtonLabel);
+        Assert.Equal("Den", vm.Presets[0].DisplayName);
+        Assert.Equal("Hlavní monitor (CMN1521)", vm.Monitors[0].FriendlyName);
+        Assert.Equal("☀ Jas", vm.Monitors[0].BrightnessTitle);
+    }
+
+    [Fact]
+    public void RefreshMonitors_WhenSameMonitors_PreservesItemInstances()
+    {
+        var controller = new MonitorStateController();
+        controller.RegisterMonitors([Monitor1.DeviceName, Monitor2.DeviceName]);
+
+        using var vm = new ControlPanelViewModel(
+            initialSynced: false,
+            initialAlwaysOnTop: false,
+            initialAutostart: false,
+            onAdjustmentChanged: (_, _) => { },
+            onSyncChanged: _ => { },
+            onAlwaysOnTopChanged: _ => { },
+            onAutostartChanged: _ => { },
+            onSunArcChanged: _ => { });
+
+        vm.RefreshMonitors([Monitor1, Monitor2], controller.GetAdjustment);
+        MonitorItemViewModel firstRef = vm.Monitors[0];
+
+        controller.SetAdjustment(Monitor1.DeviceName, new MonitorAdjustment(70, 30));
+        vm.RefreshMonitors([Monitor1, Monitor2], controller.GetAdjustment);
+
+        Assert.Same(firstRef, vm.Monitors[0]);
+        Assert.Equal(70, vm.Monitors[0].BrightnessPercent);
+        Assert.Equal(30, vm.Monitors[0].WarmthPercent);
     }
 }

@@ -91,6 +91,35 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.Null(loaded.WidgetTop);
     }
 
+    [Theory]
+    [InlineData("en", "en")]
+    [InlineData("cs", "cs")]
+    [InlineData(" CS ", "cs")]
+    [InlineData("fr", null)]
+    [InlineData("", null)]
+    public void SaveAndLoad_PreservesValidLanguageAndSanitizesInvalid(string inputLanguage, string? expected)
+    {
+        var store = new SettingsStore(_settingsPath);
+        store.Save(new AppSettings { Language = inputLanguage });
+
+        AppSettings loaded = store.Load();
+
+        Assert.Equal(expected, loaded.Language);
+    }
+
+    [Fact]
+    public void Load_WhenRawJsonHasInvalidLanguage_SanitizesToNull()
+    {
+        Directory.CreateDirectory(_tempDir);
+        File.WriteAllText(_settingsPath, """{ "Language": "xx", "IsSynced": true }""");
+        var store = new SettingsStore(_settingsPath);
+
+        AppSettings loaded = store.Load();
+
+        Assert.Null(loaded.Language);
+        Assert.True(loaded.IsSynced);
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_tempDir))

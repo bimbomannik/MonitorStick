@@ -1,0 +1,96 @@
+using System.Globalization;
+using MonitorStick.Core;
+
+namespace MonitorStick.Tests;
+
+public class LocalizationTests
+{
+    [Theory]
+    [InlineData("cs-CZ", AppLanguage.Czech)]
+    [InlineData("cs", AppLanguage.Czech)]
+    [InlineData("en-US", AppLanguage.English)]
+    [InlineData("de-DE", AppLanguage.English)]
+    [InlineData("sk-SK", AppLanguage.English)]
+    public void DetectDefault_ReturnsExpectedLanguage(string cultureName, AppLanguage expected)
+    {
+        var culture = CultureInfo.GetCultureInfo(cultureName);
+
+        Assert.Equal(expected, AppLanguageHelper.DetectDefault(culture));
+    }
+
+    [Theory]
+    [InlineData("en", AppLanguage.English)]
+    [InlineData("EN", AppLanguage.English)]
+    [InlineData("cs", AppLanguage.Czech)]
+    [InlineData(" cs ", AppLanguage.Czech)]
+    public void ParseCode_ValidCode_ReturnsExpectedLanguage(string code, AppLanguage expected)
+    {
+        Assert.Equal(expected, AppLanguageHelper.ParseCode(code));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("de")]
+    [InlineData("invalid")]
+    public void ParseCode_InvalidCode_ReturnsNull(string? code)
+    {
+        Assert.Null(AppLanguageHelper.ParseCode(code));
+    }
+
+    [Fact]
+    public void ToCode_RoundTripsWithParseCode()
+    {
+        Assert.Equal("en", AppLanguageHelper.ToCode(AppLanguage.English));
+        Assert.Equal("cs", AppLanguageHelper.ToCode(AppLanguage.Czech));
+        Assert.Equal(AppLanguage.English, AppLanguageHelper.ParseCode(AppLanguageHelper.ToCode(AppLanguage.English)));
+        Assert.Equal(AppLanguage.Czech, AppLanguageHelper.ParseCode(AppLanguageHelper.ToCode(AppLanguage.Czech)));
+    }
+
+    [Fact]
+    public void AppStrings_ExposesNonEmptyTextAndRaisesEventsOnChange()
+    {
+        var strings = new AppStrings(AppLanguage.English);
+        AppLanguage? notifiedLanguage = null;
+        int propertyChanges = 0;
+
+        strings.LanguageChanged += lang => notifiedLanguage = lang;
+        strings.PropertyChanged += (_, _) => propertyChanges++;
+
+        Assert.Equal("Day", strings.PresetDay);
+        Assert.Equal("Lock together", strings.LockTogether);
+        Assert.Equal("Primary monitor (CMN1521)", strings.FormatMonitorName(true, 1, "CMN1521"));
+        Assert.Equal("Primary monitor", strings.FormatMonitorName(true, 1, null));
+        Assert.Equal("Monitor 2", strings.FormatMonitorName(false, 2, ""));
+        Assert.True(strings.TrayTooltip.Length <= 63);
+
+        // Idempotence: nastavení stejného jazyka nesmí vyvolat eventy.
+        strings.Language = AppLanguage.English;
+        Assert.Equal(0, propertyChanges);
+        Assert.Null(notifiedLanguage);
+
+        strings.Language = AppLanguage.Czech;
+
+        Assert.Equal(AppLanguage.Czech, notifiedLanguage);
+        Assert.Equal(1, propertyChanges);
+        Assert.Equal("Den", strings.PresetDay);
+        Assert.Equal("Večer", strings.GetPresetName(BuiltInPresets.Evening));
+        Assert.Equal("Noc", strings.GetPresetName(BuiltInPresets.Night));
+        Assert.Equal("Zamknout k sobě", strings.LockTogether);
+        Assert.Equal("Hlavní monitor (CMN1521)", strings.FormatMonitorName(true, 1, "CMN1521"));
+        Assert.Equal("Hlavní monitor", strings.FormatMonitorName(true, 1, null));
+        Assert.Equal("Monitor 2 (FUS07E3)", strings.FormatMonitorName(false, 2, "FUS07E3"));
+        Assert.True(strings.TrayTooltip.Length <= 63);
+
+        Assert.All(
+            [
+                strings.Pin, strings.Pinned, strings.PinTooltip, strings.CloseToTrayTooltip,
+                strings.SkyArcTooltip, strings.PresetDay, strings.PresetEvening, strings.PresetNight,
+                strings.LockTogether, strings.LockTogetherTooltip, strings.Brightness, strings.Warmth,
+                strings.StartWithWindows, strings.Exit, strings.ExitTooltip, strings.TrayTooltip,
+                strings.TrayOpenControls, strings.TrayExit, strings.TrayLanguage, strings.TrayAutostartTitle,
+                strings.AutostartPathError, strings.AutostartDotnetError,
+            ],
+            value => Assert.False(string.IsNullOrWhiteSpace(value)));
+    }
+}

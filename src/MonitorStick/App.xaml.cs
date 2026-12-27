@@ -25,6 +25,7 @@ public partial class App : System.Windows.Application
     private SettingsStore? _settingsStore;
     private AutostartService? _autostartService;
     private AppSettings? _settings;
+    private AppStrings? _strings;
     private TrayIconHost? _trayIconHost;
     private ControlPanelViewModel? _viewModel;
     private ControlPanelWindow? _controlPanelWindow;
@@ -63,6 +64,9 @@ public partial class App : System.Windows.Application
         _eventsSubscribed = true;
 
         _settings = _settingsStore.Load();
+        AppLanguage initialLanguage = AppLanguageHelper.ParseCode(_settings.Language)
+            ?? AppLanguageHelper.DetectDefault();
+        _strings = new AppStrings(initialLanguage);
         _stateController.LoadStates(_settings.IsSynced, _settings.Monitors);
 
         _viewModel = new ControlPanelViewModel(
@@ -73,7 +77,8 @@ public partial class App : System.Windows.Application
             onSyncChanged: OnSyncChanged,
             onAlwaysOnTopChanged: OnAlwaysOnTopChanged,
             onAutostartChanged: OnAutostartChanged,
-            onSunArcChanged: OnSunArcChanged);
+            onSunArcChanged: OnSunArcChanged,
+            strings: _strings);
 
         // Po startu aplikujeme hned a znovu opožděně (1,2 s / 3,5 s), aby nás nepřepsal start Windows ICM / GPU ovladače.
         ScheduleReapply();
@@ -84,9 +89,10 @@ public partial class App : System.Windows.Application
             onExitRequested: Shutdown,
             onWidgetPositionChanged: OnWidgetPositionChanged);
 
-        _trayIconHost = new TrayIconHost();
+        _trayIconHost = new TrayIconHost(_strings);
         _trayIconHost.TogglePanelRequested += ToggleControlPanel;
         _trayIconHost.PresetSelected += ApplyPreset;
+        _trayIconHost.LanguageSelected += OnLanguageSelected;
         _trayIconHost.ExitRequested += Shutdown;
 
         if (_settings.AlwaysOnTopWidget)
@@ -124,6 +130,9 @@ public partial class App : System.Windows.Application
 
         _controlPanelWindow?.CloseForShutdown();
         _controlPanelWindow = null;
+
+        _viewModel?.Dispose();
+        _viewModel = null;
 
         _trayIconHost?.Dispose();
         _trayIconHost = null;
@@ -191,14 +200,24 @@ public partial class App : System.Windows.Application
                 await Task.Delay(delayMs - previousDelay, cancellationToken).ConfigureAwait(false);
                 previousDelay = delayMs;
 
-                bool ok = await Dispatcher.InvokeAsync(RefreshMonitorsAndApply);
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    return;
+                }
+
+                bool ok = await Dispatcher.InvokeAsync(RefreshMonitorsAndApply, DispatcherPriority.Normal, cancellationToken);
                 needsExtraRetry = !ok;
             }
 
             if (needsExtraRetry)
             {
                 await Task.Delay(1500, cancellationToken).ConfigureAwait(false);
-                await Dispatcher.InvokeAsync(RefreshMonitorsAndApply);
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    return;
+                }
+
+                await Dispatcher.InvokeAsync(RefreshMonitorsAndApply, DispatcherPriority.Normal, cancellationToken);
             }
         }
         catch (OperationCanceledException)
@@ -273,13 +292,25 @@ public partial class App : System.Windows.Application
 
         try
         {
-            _autostartService.SetEnabled(enabled);
+            _autostartService.SetEnabled(enabled, strings: _strings);
         }
         catch (Exception ex)
         {
             _viewModel.SetAutostartSilently(_autostartService.IsEnabled());
-            _trayIconHost?.ShowInfoBalloon("MonitorStick — autostart", ex.Message);
+            _trayIconHost?.ShowInfoBalloon(_strings?.TrayAutostartTitle ?? "MonitorStick — Autostart", ex.Message);
         }
+    }
+
+    private void OnLanguageSelected(AppLanguage language)
+    {
+        if (_strings is null || _settings is null)
+        {
+            return;
+        }
+
+        _strings.Language = language;
+        _settings.Language = AppLanguageHelper.ToCode(language);
+        ScheduleSaveSettings();
     }
 
     private void OnWidgetPositionChanged(double left, double top)
@@ -311,7 +342,7 @@ public partial class App : System.Windows.Application
         }
 
         _lastSunArcAdjustment = adjustment;
-        var sunPreset = new Preset("sun-arc", "Slunce", adjustment);
+        var sunPreset = new Preset("sun-arc", "Sun", adjustment);
         var updates = _stateController.ApplyPreset(sunPreset);
         _displayService.ApplyMany(updates);
         _viewModel?.SyncFromController(_stateController.GetAdjustment, _stateController.IsSynced, updateSunProgress: false);

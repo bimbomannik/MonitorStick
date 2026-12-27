@@ -48,6 +48,7 @@ public sealed class SettingsStore
 
             parsed.WidgetLeft = SanitizeCoordinate(parsed.WidgetLeft);
             parsed.WidgetTop = SanitizeCoordinate(parsed.WidgetTop);
+            parsed.Language = SanitizeLanguage(parsed.Language);
             parsed.Monitors = NormalizeMonitors(parsed.Monitors);
             return parsed;
         }
@@ -75,6 +76,7 @@ public sealed class SettingsStore
                 AlwaysOnTopWidget = settings.AlwaysOnTopWidget,
                 WidgetLeft = SanitizeCoordinate(settings.WidgetLeft),
                 WidgetTop = SanitizeCoordinate(settings.WidgetTop),
+                Language = SanitizeLanguage(settings.Language),
                 Monitors = NormalizeMonitors(settings.Monitors),
             };
 
@@ -97,6 +99,12 @@ public sealed class SettingsStore
 
     private static double? SanitizeCoordinate(double? value) =>
         value.HasValue && double.IsFinite(value.Value) ? value : null;
+
+    private static string? SanitizeLanguage(string? value)
+    {
+        AppLanguage? parsed = AppLanguageHelper.ParseCode(value);
+        return parsed.HasValue ? AppLanguageHelper.ToCode(parsed.Value) : null;
+    }
 
     private static Dictionary<string, MonitorAdjustment> NormalizeMonitors(
         Dictionary<string, MonitorAdjustment>? source)
