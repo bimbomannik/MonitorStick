@@ -1,0 +1,47 @@
+# Úkoly: MonitorStick — V1
+
+> Řazeno podle závislostí podle [plan.md](plan.md) a [SPEC.md](../SPEC.md).
+
+## Milník 0 — Hardwarový Spike
+
+- [x] **Task 1:** Založit `MonitorStick.sln` a `tools/GammaSpike` pro ověření `SetDeviceGammaRamp` na `\\.\DISPLAY1` a `\\.\DISPLAY4` + test propouštění kláves `Fn+jas`.
+  - Acceptance: Konzolový nástroj vypíše detekované monitory, umožní bezpečně vyzkoušet snížení jasu i teplý filtr přes `SetDeviceGammaRamp` na obou monitorech, vrátí původní rampy a vypíše případné události kláves jasu.
+  - Verify: `dotnet run --project tools/GammaSpike/GammaSpike.csproj` + vizuální potvrzení uživatele na obou monitorech.
+  - Poznámka: Oba monitory (`\\.\DISPLAY1` Intel UHD i `\\.\DISPLAY4` NVIDIA RTX 3060) přijaly `SetDeviceGammaRamp` od `50 %` jasu výše (`R/G/B[255] >= 32768`, včetně `65 % / 50 %` filtr). Uživatel zvolil vyzkoušet V1 nejprve bez odemykání registru (`50–100 %`).
+  - Files: `MonitorStick.sln`, `tools/GammaSpike/GammaSpike.csproj`, `tools/GammaSpike/Program.cs`
+
+## Milník 1 — Čisté jádro (`Core/`) + xUnit testy (TDD)
+
+- [x] **Task 2:** Založit `src/MonitorStick` (WPF `net8.0-windows`) a `tests/MonitorStick.Tests` (xUnit) a implementovat `MonitorAdjustment` a `GammaRampCalculator` s unit testy.
+  - Acceptance: `GammaRampCalculator` vrací ploché 768prvkové (`3×256`) R/G/B rampy v rozsahu `0–65535`, vynucuje spodní limit jasu `50 %` i horní `100 %` a per-channel limit `0.50` (`32768`), je neutrální při `100 % / 0 %` a při `warmth > 0` platí `Red >= Green > Blue` pro kladné indexy.
+  - Verify: `dotnet test MonitorStick.sln --verbosity normal`
+  - Files: `MonitorStick.sln`, `src/MonitorStick/MonitorStick.csproj`, `src/MonitorStick/Core/MonitorAdjustment.cs`, `src/MonitorStick/Core/GammaRampCalculator.cs`, `tests/MonitorStick.Tests/MonitorStick.Tests.csproj`, `tests/MonitorStick.Tests/GammaRampCalculatorTests.cs`
+
+- [x] **Task 3:** Implementovat `Preset` (Den/Večer/Noc) a `MonitorStateController` (nezávislé řízení monitorů + sync „Zamknout k sobě“) s unit testy.
+  - Acceptance: Všechny 3 presety (`Den 100/0`, `Večer 75/40`, `Noc 60/40`) aplikují správné hodnoty; v nezávislém režimu mění úprava jen cílový monitor; v sync režimu („Zamknout k sobě“) mění oba monitory současně a vždy respektuje limit `50–100 %`.
+  - Verify: `dotnet test MonitorStick.sln --verbosity normal`
+  - Files: `src/MonitorStick/Core/Preset.cs`, `src/MonitorStick/Core/MonitorStateController.cs`, `tests/MonitorStick.Tests/MonitorStateControllerTests.cs`
+
+## Milník 2 — Win32 Interop & Služby (`Interop/`, `Services/`)
+
+- [x] **Task 4:** Implementovat Win32 `Interop/` (`Gdi32`, `User32`) a `MonitorDisplayService` (výčet monitorů, uložení původních ramp, aplikace a `RestoreAll()`).
+  - Acceptance: Služba spolehlivě najde připojené monitory (`\\.\DISPLAY1`, `\\.\DISPLAY4`), před první změnou si zazálohuje původní gamma rampy, aplikuje vypočtené rampy přes `SetDeviceGammaRamp` (a korektně uvolňuje DC přes `DeleteDC`) a `RestoreAll()` vrátí výchozí stav.
+  - Verify: `dotnet build MonitorStick.sln` + `dotnet test MonitorStick.sln`
+  - Files: `src/MonitorStick/Interop/Gdi32.cs`, `src/MonitorStick/Interop/User32.cs`, `src/MonitorStick/Services/MonitorDisplayService.cs`
+
+- [x] **Task 5:** Implementovat `SettingsStore` (`%AppData%\MonitorStick\settings.json`, včetně unit testů) a `AutostartService` (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`).
+  - Acceptance: `SettingsStore` bezpečně ukládá a načítá nastavení (včetně výchozího fallbacku při chybějícím nebo poškozeném JSON); `AutostartService` umí autostart zapnout, vypnout a zjistit jeho aktuální stav bez zásahu mimo `HKCU\...\Run`.
+  - Verify: `dotnet test MonitorStick.sln --verbosity normal`
+  - Files: `src/MonitorStick/Services/AppSettings.cs`, `src/MonitorStick/Services/SettingsStore.cs`, `src/MonitorStick/Services/AutostartService.cs`, `tests/MonitorStick.Tests/SettingsStoreTests.cs`
+
+## Milník 3 — WPF UI (`UI/`) a finální ověření
+
+- [x] **Task 6:** Implementovat WPF `App` se System Tray ikonou (`NotifyIcon`), kontextovým menu a bezpečným resetem při ukončení nebo pádu.
+  - Acceptance: Aplikace běží v System Tray bez nutnosti mít otevřené hlavní okno, nabízí kontextové menu (Otevřít panel, presety, Ukončit), načítá `settings.json` při startu, reaguje na `SystemEvents.DisplaySettingsChanged` a při `Exit`, `SessionEnding` i `UnhandledException` volá `RestoreAll()`.
+  - Verify: `dotnet build MonitorStick.sln` + manuální spuštění a kontrola ikony i resetu rampy po ukončení.
+  - Files: `src/MonitorStick/App.xaml`, `src/MonitorStick/App.xaml.cs`, `src/MonitorStick/UI/TrayIconHost.cs`
+
+- [x] **Task 7:** Implementovat `ControlPanelWindow` (posuvníky jasu 50–100 % a teplého filtru 0–100 %, sync, presety, autostart, přepínač Always-on-top plovoucího widgetu) + finální ověření proti `SPEC.md`.
+  - Acceptance: Všechny ovládací prvky pracují v češtině podle `SPEC.md`, panel se umí přepínat mezi vyskakovacím oknem u hodin a Always-on-top widgetem, nastavení přežije restart aplikace a všechny body Success Criteria ze `SPEC.md` jsou splněny.
+  - Verify: `dotnet build MonitorStick.sln -c Release` && `dotnet test MonitorStick.sln --verbosity normal` + kompletní manuální checklist.
+  - Files: `src/MonitorStick/UI/ControlPanelWindow.xaml`, `src/MonitorStick/UI/ControlPanelWindow.xaml.cs`, `src/MonitorStick/UI/ControlPanelViewModel.cs`
