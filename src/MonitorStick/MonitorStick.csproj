@@ -6,5 +6,13 @@
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+
+    <Version>1.0.0</Version>
+    <AssemblyTitle>MonitorStick</AssemblyTitle>
+    <Product>MonitorStick</Product>
+    <Description>Native Windows brightness and warm night filter controller via GPU gamma ramps.</Description>
+    <Authors>bimbomannik</Authors>
+    <RepositoryUrl>https://github.com/bimbomannik/MonitorStick</RepositoryUrl>
+    <ApplicationIcon>Assets\MonitorStick.ico</ApplicationIcon>
   </PropertyGroup>
 </Project>
