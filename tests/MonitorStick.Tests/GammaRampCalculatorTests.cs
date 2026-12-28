@@ -136,4 +136,58 @@ public class GammaRampCalculatorTests
         Assert.Equal(expectedExtended, state.IsExtendedActive());
         Assert.Equal(expectedMinBrightness, state.GetMinBrightnessPercent());
     }
+
+    [Fact]
+    public void Calculate_WithBaseRamp_FullBrightnessNoWarmth_ReturnsExactCopyOfBaseRamp()
+    {
+        ushort[] customRamp = CreateCustomCalibratedRamp();
+
+        ushort[] actual = GammaRampCalculator.Calculate(
+            new MonitorAdjustment(100, 0),
+            extendedRange: false,
+            baseRamp: customRamp);
+
+        Assert.NotSame(customRamp, actual);
+        Assert.Equal(customRamp, actual);
+    }
+
+    [Fact]
+    public void Calculate_WithBaseRamp_DimmedAndWarm_ScalesBaseRampPerChannel()
+    {
+        ushort[] customRamp = CreateCustomCalibratedRamp();
+        double redScale = 0.80;
+        double greenScale = 0.80 * (1.0 - 0.42 * 0.50);
+        double blueScale = Math.Max(GammaRampCalculator.MinChannelScale, 0.80 * (1.0 - 0.72 * 0.50));
+
+        ushort[] actual = GammaRampCalculator.Calculate(
+            new MonitorAdjustment(80, 50),
+            extendedRange: false,
+            baseRamp: customRamp);
+
+        for (int i = 0; i < GammaRampCalculator.RampLength; i++)
+        {
+            ushort expectedR = (ushort)Math.Clamp(Math.Round(customRamp[i] * redScale), 0, 65535);
+            ushort expectedG = (ushort)Math.Clamp(Math.Round(customRamp[GammaRampCalculator.RampLength + i] * greenScale), 0, 65535);
+            ushort expectedB = (ushort)Math.Clamp(Math.Round(customRamp[GammaRampCalculator.RampLength * 2 + i] * blueScale), 0, 65535);
+
+            Assert.Equal(expectedR, actual[i]);
+            Assert.Equal(expectedG, actual[GammaRampCalculator.RampLength + i]);
+            Assert.Equal(expectedB, actual[GammaRampCalculator.RampLength * 2 + i]);
+        }
+    }
+
+    private static ushort[] CreateCustomCalibratedRamp()
+    {
+        var ramp = new ushort[GammaRampCalculator.TotalRampEntries];
+        for (int i = 0; i < GammaRampCalculator.RampLength; i++)
+        {
+            double t = i / 255.0;
+            // Non-linear gamma curve with slightly reduced blue whitepoint (61000)
+            ramp[i] = (ushort)Math.Round(Math.Pow(t, 0.95) * 65535.0);
+            ramp[GammaRampCalculator.RampLength + i] = (ushort)Math.Round(Math.Pow(t, 1.02) * 63800.0);
+            ramp[GammaRampCalculator.RampLength * 2 + i] = (ushort)Math.Round(Math.Pow(t, 1.05) * 61000.0);
+        }
+
+        return ramp;
+    }
 }

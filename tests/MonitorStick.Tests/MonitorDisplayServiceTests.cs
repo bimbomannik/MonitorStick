@@ -35,4 +35,35 @@ public class MonitorDisplayServiceTests
     {
         Assert.False(MonitorDisplayService.IsFullRangeRamp(null));
     }
+
+    [Fact]
+    public void IsFullRangeRamp_CalibratedIccWhitepointRamp_ReturnsTrue()
+    {
+        var ramp = new ushort[GammaRampCalculator.TotalRampEntries];
+        for (int i = 0; i < GammaRampCalculator.RampLength; i++)
+        {
+            double t = i / 255.0;
+            ramp[i] = (ushort)Math.Round(t * 65535.0);
+            ramp[GammaRampCalculator.RampLength + i] = (ushort)Math.Round(t * 63800.0);
+            ramp[GammaRampCalculator.RampLength * 2 + i] = (ushort)Math.Round(t * 61000.0);
+        }
+
+        Assert.True(MonitorDisplayService.IsFullRangeRamp(ramp));
+    }
+
+    [Fact]
+    public void IsFullRangeRamp_FullBrightnessWarmRamp_ReturnsFalse()
+    {
+        ushort[] warm = GammaRampCalculator.Calculate(new MonitorAdjustment(100, 40));
+
+        Assert.False(MonitorDisplayService.IsFullRangeRamp(warm));
+    }
+
+    [Fact]
+    public void IsFullRangeRamp_SlightlyDimmedNeutralRamp_ReturnsFalse()
+    {
+        ushort[] dimmed = GammaRampCalculator.Calculate(new MonitorAdjustment(90, 0));
+
+        Assert.False(MonitorDisplayService.IsFullRangeRamp(dimmed));
+    }
 }

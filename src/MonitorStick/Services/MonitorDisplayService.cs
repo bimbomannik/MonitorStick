@@ -79,9 +79,15 @@ public sealed class MonitorDisplayService : IDisposable
 
         try
         {
-            BackupOriginalRampIfNeeded(deviceName, hdc);
-            ushort[] ramp = GammaRampCalculator.Calculate(adjustment, extendedRange);
-            return Gdi32.SetDeviceGammaRamp(hdc, ramp);
+            ushort[] originalRamp = BackupOriginalRampIfNeeded(deviceName, hdc);
+            ushort[] ramp = GammaRampCalculator.Calculate(adjustment, extendedRange, originalRamp);
+            if (Gdi32.SetDeviceGammaRamp(hdc, ramp))
+            {
+                return true;
+            }
+
+            ushort[] fallbackRamp = GammaRampCalculator.Calculate(adjustment, extendedRange);
+            return Gdi32.SetDeviceGammaRamp(hdc, fallbackRamp);
         }
         finally
         {
@@ -144,31 +150,33 @@ public sealed class MonitorDisplayService : IDisposable
             return false;
         }
 
-        const ushort FullRangeThreshold = 65000;
-        return ramp[255] >= FullRangeThreshold
-            && ramp[511] >= FullRangeThreshold
-            && ramp[767] >= FullRangeThreshold
+        ushort maxTop = Math.Max(ramp[255], Math.Max(ramp[511], ramp[767]));
+        ushort minTop = Math.Min(ramp[255], Math.Min(ramp[511], ramp[767]));
+        return maxTop >= 64000
+            && minTop >= 55000
             && ramp[255] >= ramp[128]
             && ramp[511] >= ramp[384]
             && ramp[767] >= ramp[640];
     }
 
-    private void BackupOriginalRampIfNeeded(string deviceName, IntPtr hdc)
+    private ushort[] BackupOriginalRampIfNeeded(string deviceName, IntPtr hdc)
     {
         lock (_lock)
         {
-            if (_originalRamps.ContainsKey(deviceName))
+            if (_originalRamps.TryGetValue(deviceName, out ushort[]? existing))
             {
-                return;
+                return existing;
             }
 
             var original = new ushort[GammaRampCalculator.TotalRampEntries];
             bool ok = Gdi32.GetDeviceGammaRamp(hdc, original);
 
             // Pokud předchozí instance spadla a nechala ztmavenou/obarvenou rampu, obnovíme při ukončení čistou identitu.
-            _originalRamps[deviceName] = ok && IsFullRangeRamp(original)
+            ushort[] saved = ok && IsFullRangeRamp(original)
                 ? original
                 : GammaRampCalculator.CreateIdentity();
+            _originalRamps[deviceName] = saved;
+            return saved;
         }
     }
 

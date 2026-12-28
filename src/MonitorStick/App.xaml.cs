@@ -16,6 +16,7 @@ public partial class App : System.Windows.Application
     private const string MutexName = @"Local\MonitorStick_SingleInstance_Mutex";
 
     private static readonly TimeSpan SaveDebounceInterval = TimeSpan.FromMilliseconds(450);
+    private static readonly TimeSpan WorkingSetTrimDelay = TimeSpan.FromSeconds(30);
     private static readonly int[] ReapplyDelaysMs = [1200, 3500];
 
     private Mutex? _singleInstanceMutex;
@@ -38,6 +39,7 @@ public partial class App : System.Windows.Application
     private IReadOnlyList<MonitorInfo> _activeMonitors = [];
 
     private DispatcherTimer? _saveDebounceTimer;
+    private DispatcherTimer? _workingSetTrimTimer;
     private bool _hasPendingSave;
     private CancellationTokenSource? _reapplyCts;
     private MonitorAdjustment? _lastSunArcAdjustment;
@@ -67,6 +69,9 @@ public partial class App : System.Windows.Application
 
         _saveDebounceTimer = new DispatcherTimer { Interval = SaveDebounceInterval };
         _saveDebounceTimer.Tick += OnSaveDebounceTick;
+
+        _workingSetTrimTimer = new DispatcherTimer { Interval = WorkingSetTrimDelay };
+        _workingSetTrimTimer.Tick += OnWorkingSetTrimTick;
 
         AppDomain.CurrentDomain.UnhandledException += OnDomainUnhandledException;
         DispatcherUnhandledException += OnDispatcherUnhandledException;
@@ -135,6 +140,13 @@ public partial class App : System.Windows.Application
             _saveDebounceTimer.Stop();
             _saveDebounceTimer.Tick -= OnSaveDebounceTick;
             _saveDebounceTimer = null;
+        }
+
+        if (_workingSetTrimTimer is not null)
+        {
+            _workingSetTrimTimer.Stop();
+            _workingSetTrimTimer.Tick -= OnWorkingSetTrimTick;
+            _workingSetTrimTimer = null;
         }
 
         if (_eventsSubscribed)
@@ -318,6 +330,11 @@ public partial class App : System.Windows.Application
         }
 
         _settings.AlwaysOnTopWidget = isAlwaysOnTop;
+        if (isAlwaysOnTop)
+        {
+            CancelWorkingSetTrim();
+        }
+
         if (isAlwaysOnTop || _controlPanelWindow is not null)
         {
             EnsureControlPanelWindow().ApplyPinMode(isAlwaysOnTop, _settings.WidgetLeft, _settings.WidgetTop);
@@ -592,17 +609,30 @@ public partial class App : System.Windows.Application
             return;
         }
 
+        CancelWorkingSetTrim();
         EnsureControlPanelWindow().ShowAsPopupOrWidget(_settings.WidgetLeft, _settings.WidgetTop);
     }
 
     private void ScheduleWorkingSetTrim()
     {
-        if (_isExiting)
+        if (_isExiting || _controlPanelWindow is { IsVisible: true } || _workingSetTrimTimer is null)
         {
             return;
         }
 
-        Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, TrimWorkingSet);
+        _workingSetTrimTimer.Stop();
+        _workingSetTrimTimer.Start();
+    }
+
+    private void CancelWorkingSetTrim()
+    {
+        _workingSetTrimTimer?.Stop();
+    }
+
+    private void OnWorkingSetTrimTick(object? sender, EventArgs e)
+    {
+        _workingSetTrimTimer?.Stop();
+        TrimWorkingSet();
     }
 
     private void TrimWorkingSet()
