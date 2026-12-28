@@ -10,235 +10,28 @@
         Background="Transparent"
         ShowInTaskbar="False"
         Topmost="True"
-        FontFamily="Segoe UI">
+        FontFamily="Segoe UI Variable, Segoe UI">
 
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
-        <SolidColorBrush x:Key="PanelBackground" Color="#F2191D28" />
-        <SolidColorBrush x:Key="CardBackground" Color="#FF222735" />
-        <SolidColorBrush x:Key="CardBorder" Color="#FF333B4E" />
-        <SolidColorBrush x:Key="AccentGold" Color="#FFF4B860" />
-        <SolidColorBrush x:Key="TextPrimary" Color="#FFF3F5FA" />
-        <SolidColorBrush x:Key="TextMuted" Color="#FFA4AEC2" />
-
-        <LinearGradientBrush x:Key="WarmGlowBrush" StartPoint="0,0" EndPoint="1,0">
-            <GradientStop Color="#FFF5C469" Offset="0" />
-            <GradientStop Color="#FFE5845C" Offset="1" />
-        </LinearGradientBrush>
-
-        <!-- Pilulkové tlačítko presetu -->
-        <Style x:Key="PresetButtonStyle" TargetType="Button">
-            <Setter Property="Background" Value="#FF232836" />
-            <Setter Property="Foreground" Value="{StaticResource TextPrimary}" />
-            <Setter Property="BorderBrush" Value="#FF384056" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="Padding" Value="10,7" />
-            <Setter Property="FontSize" Value="12" />
-            <Setter Property="FontWeight" Value="Medium" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="border"
-                                Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="8"
-                                Padding="{TemplateBinding Padding}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="border" Property="Background" Value="#FF2E3547" />
-                                <Setter TargetName="border" Property="BorderBrush" Value="#FF525E7A" />
-                            </Trigger>
-                            <DataTrigger Binding="{Binding IsActive}" Value="True">
-                                <Setter TargetName="border" Property="Background" Value="{StaticResource WarmGlowBrush}" />
-                                <Setter TargetName="border" Property="BorderBrush" Value="#FFFFDCA0" />
-                                <Setter Property="Foreground" Value="#FF1A1720" />
-                                <Setter Property="FontWeight" Value="SemiBold" />
-                            </DataTrigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <!-- Tlačítko Připnout -->
-        <Style x:Key="PinToggleStyle" TargetType="ToggleButton">
-            <Setter Property="Background" Value="#FF272C3B" />
-            <Setter Property="Foreground" Value="{StaticResource TextMuted}" />
-            <Setter Property="BorderBrush" Value="#FF3B4357" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="Padding" Value="10,4" />
-            <Setter Property="FontSize" Value="11" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ToggleButton">
-                        <Border x:Name="border"
-                                Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="7"
-                                Padding="{TemplateBinding Padding}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="border" Property="Background" Value="#FF343B4F" />
-                            </Trigger>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="border" Property="Background" Value="#FF3C3226" />
-                                <Setter TargetName="border" Property="BorderBrush" Value="{StaticResource AccentGold}" />
-                                <Setter Property="Foreground" Value="{StaticResource AccentGold}" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <!-- Jemné textové tlačítko (×, Ukončit) -->
-        <Style x:Key="SubtleButtonStyle" TargetType="Button">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="Foreground" Value="{StaticResource TextMuted}" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Padding" Value="6,3" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="border"
-                                Background="{TemplateBinding Background}"
-                                CornerRadius="6"
-                                Padding="{TemplateBinding Padding}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="border" Property="Background" Value="#FF2E3445" />
-                                <Setter Property="Foreground" Value="{StaticResource TextPrimary}" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <!-- Moderní přepínač (Toggle Switch) -->
-        <Style x:Key="ToggleSwitchStyle" TargetType="CheckBox">
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="CheckBox">
-                        <Border x:Name="Track"
-                                Width="38"
-                                Height="20"
-                                CornerRadius="10"
-                                Background="#FF31384A"
-                                BorderBrush="#FF465068"
-                                BorderThickness="1">
-                            <Ellipse x:Name="Knob"
-                                     Width="14"
-                                     Height="14"
-                                     Fill="#FFD8DFEE"
-                                     HorizontalAlignment="Left"
-                                     Margin="2,0,2,0" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Track" Property="Background" Value="{StaticResource WarmGlowBrush}" />
-                                <Setter TargetName="Track" Property="BorderBrush" Value="#FFFFDDA2" />
-                                <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right" />
-                                <Setter TargetName="Knob" Property="Fill" Value="#FFFFFFFF" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <!-- Svítící tropický posuvník -->
-        <Style x:Key="SunsetSliderThumbStyle" TargetType="Thumb">
-            <Setter Property="Width" Value="16" />
-            <Setter Property="Height" Value="16" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Thumb">
-                        <Grid>
-                            <Ellipse Fill="#FF222735"
-                                     Stroke="#FFF5BE6B"
-                                     StrokeThickness="2.2">
-                                <Ellipse.Effect>
-                                    <DropShadowEffect BlurRadius="8" ShadowDepth="0" Color="#FFF5A956" Opacity="0.7" />
-                                </Ellipse.Effect>
-                            </Ellipse>
-                            <Ellipse Width="6" Height="6" Fill="#FFFFDF9E" />
-                        </Grid>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <Style x:Key="SunsetSliderStyle" TargetType="Slider">
-            <Setter Property="IsMoveToPointEnabled" Value="True" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Slider">
-                        <Grid Height="20" VerticalAlignment="Center">
-                            <Border Height="5"
-                                    CornerRadius="2.5"
-                                    Background="#FF32394A"
-                                    VerticalAlignment="Center" />
-                            <Track x:Name="PART_Track" VerticalAlignment="Center">
-                                <Track.DecreaseRepeatButton>
-                                    <RepeatButton Command="Slider.DecreaseLarge" Focusable="False">
-                                        <RepeatButton.Template>
-                                            <ControlTemplate TargetType="RepeatButton">
-                                                <Border Height="5"
-                                                        CornerRadius="2.5"
-                                                        Background="{StaticResource WarmGlowBrush}" />
-                                            </ControlTemplate>
-                                        </RepeatButton.Template>
-                                    </RepeatButton>
-                                </Track.DecreaseRepeatButton>
-                                <Track.IncreaseRepeatButton>
-                                    <RepeatButton Command="Slider.IncreaseLarge" Focusable="False">
-                                        <RepeatButton.Template>
-                                            <ControlTemplate TargetType="RepeatButton">
-                                                <Border Height="5" Background="Transparent" />
-                                            </ControlTemplate>
-                                        </RepeatButton.Template>
-                                    </RepeatButton>
-                                </Track.IncreaseRepeatButton>
-                                <Track.Thumb>
-                                    <Thumb Style="{StaticResource SunsetSliderThumbStyle}" />
-                                </Track.Thumb>
-                            </Track>
-                        </Grid>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
     </Window.Resources>
 
     <Border Margin="8"
-            Background="{StaticResource PanelBackground}"
-            BorderBrush="{StaticResource CardBorder}"
+            Background="{DynamicResource PanelBackground}"
+            BorderBrush="{DynamicResource CardBorder}"
             BorderThickness="1"
-            CornerRadius="14"
+            CornerRadius="15"
             ClipToBounds="True">
         <Border.Effect>
-            <DropShadowEffect BlurRadius="18" ShadowDepth="5" Opacity="0.52" Color="Black" />
+            <DropShadowEffect BlurRadius="20" ShadowDepth="6" Opacity="0.58" Color="#100804" />
         </Border.Effect>
 
         <StackPanel>
             <!-- Hlavička (přetahovatelná) -->
-            <Border Background="#FF1D2230"
-                    Padding="14,11,12,10"
+            <Border Background="{DynamicResource HeaderBackground}"
+                    BorderBrush="{DynamicResource HeaderBorderBrush}"
+                    BorderThickness="0,0,0,1"
+                    Padding="14,10,12,9"
                     MouseLeftButtonDown="Header_MouseLeftButtonDown">
                 <Grid>
                     <Grid.ColumnDefinitions>
@@ -248,16 +41,18 @@
                     </Grid.ColumnDefinitions>
 
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <!-- Malá ikona monitoru -->
-                        <Border Width="18" Height="14"
-                                CornerRadius="3"
-                                BorderBrush="{StaticResource AccentGold}"
-                                BorderThickness="1.5"
-                                Margin="0,0,8,0">
-                            <Border Margin="2" CornerRadius="1" Background="{StaticResource WarmGlowBrush}" Opacity="0.85" />
-                        </Border>
+                        <Image Width="22"
+                               Height="22"
+                               Margin="0,0,8,0"
+                               RenderOptions.BitmapScalingMode="HighQuality">
+                            <Image.Source>
+                                <BitmapImage UriSource="pack://application:,,,/Assets/logo-hearth.png"
+                                             DecodePixelWidth="64"
+                                             CacheOption="OnLoad" />
+                            </Image.Source>
+                        </Image>
                         <TextBlock Text="MonitorStick"
-                                   Foreground="{StaticResource TextPrimary}"
+                                   Foreground="{DynamicResource TextPrimary}"
                                    FontSize="14.5"
                                    FontWeight="SemiBold"
                                    VerticalAlignment="Center" />
@@ -271,19 +66,27 @@
                                   ToolTip="{Binding Strings.PinTooltip}" />
 
                     <Button Grid.Column="2"
-                            Content="×"
                             Click="CloseButton_Click"
                             Width="26"
                             Height="24"
-                            FontSize="15"
                             Style="{StaticResource SubtleButtonStyle}"
-                            ToolTip="{Binding Strings.CloseToTrayTooltip}" />
+                            ToolTip="{Binding Strings.CloseToTrayTooltip}">
+                        <Path Data="M 2,2 L 9,9 M 9,2 L 2,9"
+                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                              StrokeThickness="1.5"
+                              StrokeStartLineCap="Round"
+                              StrokeEndLineCap="Round"
+                              Width="9"
+                              Height="9"
+                              Stretch="Uniform" />
+                    </Button>
                 </Grid>
             </Border>
 
-            <!-- Tropická obloha s interaktivním slunečním obloukem -->
+            <!-- Malovaná hero ilustrace (Golden Hearth) s interaktivním slunečním obloukem -->
             <Grid x:Name="SkyHeroGrid"
-                  Height="162"
+                  Height="178"
+                  Background="Transparent"
                   ClipToBounds="True"
                   Cursor="Hand"
                   ToolTip="{Binding Strings.SkyArcTooltip}"
@@ -291,122 +94,217 @@
                   MouseMove="SkyHero_MouseMove"
                   MouseLeftButtonUp="SkyHero_MouseLeftButtonUp">
 
-                <!-- Dynamický gradient oblohy -->
-                <Rectangle>
-                    <Rectangle.Fill>
-                        <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
-                            <GradientStop x:Name="SkyTopStop" Color="#FF2E2A4A" Offset="0.0" />
-                            <GradientStop x:Name="SkyMidStop" Color="#FFC66A5A" Offset="0.58" />
-                            <GradientStop x:Name="SkyHorizonStop" Color="#FFF4A962" Offset="0.78" />
-                            <GradientStop x:Name="OceanTopStop" Color="#FF6D4454" Offset="0.79" />
-                            <GradientStop x:Name="OceanBottomStop" Color="#FF262338" Offset="1.0" />
-                        </LinearGradientBrush>
-                    </Rectangle.Fill>
-                </Rectangle>
+                <Image Stretch="UniformToFill"
+                       VerticalAlignment="Bottom"
+                       RenderOptions.BitmapScalingMode="HighQuality"
+                       IsHitTestVisible="False">
+                    <Image.Source>
+                        <BitmapImage UriSource="pack://application:,,,/Assets/hero-hearth.jpg"
+                                     DecodePixelWidth="712"
+                                     CacheOption="OnLoad" />
+                    </Image.Source>
+                </Image>
 
-                <!-- Jemné mraky -->
-                <Canvas IsHitTestVisible="False">
-                    <Path Data="M 14,52 Q 28,42 46,48 Q 58,44 70,52 Z" Fill="#24FFE2B8" />
-                    <Path Data="M 244,44 Q 260,34 280,41 Q 296,38 314,46 Z" Fill="#20FFE2B8" />
+                <!-- Dynamický atmosférický tón (jasnější den / teplá tmavá noc) -->
+                <Rectangle x:Name="SkyAtmosphereOverlay" IsHitTestVisible="False" />
+
+                <!-- Jemné hvězdy při nočním režimu -->
+                <Canvas x:Name="NightStarsCanvas" Opacity="0" IsHitTestVisible="False">
+                    <Ellipse Canvas.Left="42" Canvas.Top="22" Width="2.2" Height="2.2" Fill="#FFFFF3D6" />
+                    <Ellipse Canvas.Left="86" Canvas.Top="16" Width="1.8" Height="1.8" Fill="#FFFFF3D6" />
+                    <Ellipse Canvas.Left="142" Canvas.Top="28" Width="2.4" Height="2.4" Fill="#FFFFF3D6" />
+                    <Ellipse Canvas.Left="208" Canvas.Top="18" Width="2.0" Height="2.0" Fill="#FFFFF3D6" />
+                    <Ellipse Canvas.Left="262" Canvas.Top="26" Width="2.5" Height="2.5" Fill="#FFFFF3D6" />
+                    <Ellipse Canvas.Left="308" Canvas.Top="16" Width="1.8" Height="1.8" Fill="#FFFFF3D6" />
+                    <Ellipse Canvas.Left="324" Canvas.Top="46" Width="2.0" Height="2.0" Fill="#FFFFF3D6" />
+                    <Ellipse Canvas.Left="64" Canvas.Top="44" Width="1.7" Height="1.7" Fill="#FFFFF3D6" />
                 </Canvas>
 
-                <!-- Horizontální odlesk slunce na vodě -->
-                <Canvas x:Name="WaterReflectionCanvas" IsHitTestVisible="False">
-                    <Ellipse x:Name="HorizonGlow"
-                             Width="110"
-                             Height="44"
-                             Opacity="0.45">
-                        <Ellipse.Fill>
-                            <RadialGradientBrush>
-                                <GradientStop Color="#FFFFD98A" Offset="0" />
-                                <GradientStop Color="#00FFD98A" Offset="1" />
-                            </RadialGradientBrush>
-                        </Ellipse.Fill>
-                    </Ellipse>
-                    <Rectangle x:Name="Shimmer1" Width="44" Height="2.5" RadiusX="1.2" RadiusY="1.2" Fill="#88FFE4A8" />
-                    <Rectangle x:Name="Shimmer2" Width="28" Height="2" RadiusX="1" RadiusY="1" Fill="#66FFE4A8" />
-                    <Rectangle x:Name="Shimmer3" Width="16" Height="1.8" RadiusX="1" RadiusY="1" Fill="#44FFE4A8" />
-                </Canvas>
-
-                <!-- Tečkovaná dráha slunce (východ -> západ) -->
+                <!-- Tečkovaná dráha slunce -->
                 <Canvas IsHitTestVisible="False">
                     <Path x:Name="SunArcPath"
-                          Stroke="#88FFE3AE"
-                          StrokeThickness="1.6"
+                          Stroke="#88FFE9BD"
+                          StrokeThickness="1.5"
                           StrokeDashArray="2.5 3.5" />
                 </Canvas>
 
-                <!-- Pohyblivé svítící slunce -->
-                <Canvas x:Name="SunCanvas" IsHitTestVisible="False">
+                <!-- Pohyblivé svítící slunce (v noci se mění do tlumeného teplého tónu) -->
+                <Canvas IsHitTestVisible="False">
                     <Ellipse x:Name="SunOrb"
-                             Width="26"
-                             Height="26">
+                             Width="24"
+                             Height="24">
                         <Ellipse.Fill>
                             <RadialGradientBrush>
-                                <GradientStop Color="#FFFFF8DE" Offset="0.0" />
-                                <GradientStop Color="#FFFFD178" Offset="0.65" />
-                                <GradientStop Color="#FFF29A4B" Offset="1.0" />
+                                <GradientStop x:Name="SunInnerStop" Color="#FFFFF5D1" Offset="0.0" />
+                                <GradientStop x:Name="SunMidStop" Color="#FFF7BA5A" Offset="0.65" />
+                                <GradientStop x:Name="SunOuterStop" Color="#FFF39C42" Offset="1.0" />
                             </RadialGradientBrush>
                         </Ellipse.Fill>
                         <Ellipse.Effect>
-                            <DropShadowEffect BlurRadius="16" ShadowDepth="0" Color="#FFFFC25C" Opacity="0.95" />
+                            <DropShadowEffect x:Name="SunGlowEffect" BlurRadius="18" ShadowDepth="0" Color="#FFFFC25C" Opacity="0.92" />
                         </Ellipse.Effect>
                     </Ellipse>
                 </Canvas>
 
-                <!-- Tmavá vektorová silueta: břeh, palma a koktejl s deštníčkem -->
-                <Canvas IsHitTestVisible="False">
-                    <!-- Břeh a dřevěný stolek -->
-                    <Path Data="M 0,162 L 0,148 Q 34,136 74,148 Q 92,154 114,162 Z" Fill="#FF151824" />
-                    <Rectangle Canvas.Left="68" Canvas.Top="147" Width="56" Height="3.5" RadiusX="1.5" RadiusY="1.5" Fill="#FF151824" />
-                    <Rectangle Canvas.Left="88" Canvas.Top="150" Width="4" Height="12" Fill="#FF151824" />
-
-                    <!-- Kmen palmy -->
-                    <Path Data="M 28,150 Q 38,116 54,90 L 60,92 Q 46,118 39,150 Z" Fill="#FF151824" />
-
-                    <!-- Listy palmy -->
-                    <Path Data="M 56,91 Q 32,74 12,86 Q 32,84 54,94 Z" Fill="#FF151824" />
-                    <Path Data="M 56,91 Q 28,88 14,107 Q 32,96 55,95 Z" Fill="#FF151824" />
-                    <Path Data="M 56,90 Q 42,66 26,64 Q 44,74 56,92 Z" Fill="#FF151824" />
-                    <Path Data="M 57,90 Q 66,64 88,68 Q 70,75 59,92 Z" Fill="#FF151824" />
-                    <Path Data="M 58,91 Q 82,76 102,90 Q 80,86 59,94 Z" Fill="#FF151824" />
-                    <Path Data="M 58,92 Q 78,94 92,110 Q 74,98 57,95 Z" Fill="#FF151824" />
-
-                    <!-- Koktejlová sklenice na stolku -->
-                    <Path Data="M 92,126 L 106,126 Q 107,134 103,138 Q 100,140 100,145 L 105,147 L 93,147 L 98,145 Q 98,140 95,138 Q 91,134 92,126 Z"
-                          Fill="#FF151824" />
-                    <!-- Brčko -->
-                    <Line X1="102" Y1="127" X2="108" Y2="118" Stroke="#FF151824" StrokeThickness="1.6" />
-                    <!-- Deštníček -->
-                    <Line X1="96" Y1="127" X2="91" Y2="119" Stroke="#FF151824" StrokeThickness="1.4" />
-                    <Path Data="M 83,121 Q 91,113 99,119 Z" Fill="#FF151824" />
-                </Canvas>
+                <!-- Plynulé rozplynutí spodního okraje ilustrace do panelu -->
+                <Rectangle Height="34"
+                           VerticalAlignment="Bottom"
+                           Fill="{DynamicResource HeroBottomFadeBrush}"
+                           IsHitTestVisible="False" />
             </Grid>
 
             <!-- Ovládací sekce pod oblohou -->
-            <StackPanel Margin="14,12,14,12">
-                <!-- 3 rychlé presety -->
-                <ItemsControl ItemsSource="{Binding Presets}" Margin="0,0,0,12">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <UniformGrid Columns="3" />
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <Button Margin="3,0"
-                                    Content="{Binding DisplayName}"
-                                    Click="PresetButton_Click"
-                                    Tag="{Binding Preset}"
-                                    Style="{StaticResource PresetButtonStyle}" />
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
+            <StackPanel Margin="14,10,14,13">
+                <!-- Presety (max. 6 v mřížce 2×3) + tlačítko + -->
+                <Grid Margin="0,0,0,6">
+                    <Grid.Style>
+                        <Style TargetType="Grid">
+                            <Setter Property="Visibility" Value="Visible" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasNoPresets}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Grid.Style>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <ItemsControl ItemsSource="{Binding Presets}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Columns="3" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Margin="3,0,3,6"
+                                        Click="PresetButton_Click"
+                                        Tag="{Binding Preset}"
+                                        ToolTip="{Binding TooltipText}"
+                                        Style="{StaticResource PresetButtonStyle}">
+                                    <TextBlock Text="{Binding DisplayName}"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <Button.ContextMenu>
+                                        <ContextMenu Style="{StaticResource DarkContextMenuStyle}">
+                                            <MenuItem Header="{Binding Strings.PresetMenuRename}"
+                                                      Tag="{Binding Preset}"
+                                                      Click="PresetMenuRename_Click"
+                                                      Style="{StaticResource DarkMenuItemStyle}" />
+                                            <MenuItem Header="{Binding Strings.PresetMenuUpdateToCurrent}"
+                                                      Tag="{Binding Preset}"
+                                                      Click="PresetMenuUpdateToCurrent_Click"
+                                                      Style="{StaticResource DarkMenuItemStyle}" />
+                                            <MenuItem Header="{Binding Strings.PresetMenuDelete}"
+                                                      Tag="{Binding Preset}"
+                                                      Click="PresetMenuDelete_Click"
+                                                      Style="{StaticResource DarkMenuItemStyle}" />
+                                            <Separator Style="{StaticResource DarkMenuSeparatorStyle}" />
+                                            <MenuItem Header="{Binding Strings.PresetMenuRestoreDefaults}"
+                                                      Click="PresetMenuRestoreDefaults_Click"
+                                                      Style="{StaticResource DarkMenuItemStyle}" />
+                                        </ContextMenu>
+                                    </Button.ContextMenu>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <Button Grid.Column="1"
+                            Content="+"
+                            Width="30"
+                            Height="32"
+                            Margin="3,0,0,6"
+                            VerticalAlignment="Top"
+                            Padding="0"
+                            Click="AddPresetButton_Click"
+                            Visibility="{Binding CanAddPreset, Converter={StaticResource BoolToVisibility}}"
+                            ToolTip="{Binding Strings.AddPresetTooltip}"
+                            Style="{StaticResource AddPresetButtonStyle}" />
+                </Grid>
+
+                <!-- Prázdný stav (0 presetů) -->
+                <Grid Visibility="{Binding HasNoPresets, Converter={StaticResource BoolToVisibility}}"
+                      Margin="2,0,2,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <Button Content="{Binding Strings.AddPresetShort}"
+                            Click="AddPresetButton_Click"
+                            HorizontalAlignment="Left"
+                            FontSize="11.5"
+                            Style="{StaticResource SubtleButtonStyle}"
+                            ToolTip="{Binding Strings.AddPresetTooltip}" />
+
+                    <Button Grid.Column="1"
+                            Content="{Binding Strings.PresetRestoreDefaultsShort}"
+                            Click="RestoreDefaultPresetsButton_Click"
+                            FontSize="11.5"
+                            Foreground="{DynamicResource AccentGold}"
+                            Style="{StaticResource SubtleButtonStyle}" />
+                </Grid>
+
+                <!-- Inline editor presetu (přidání / přejmenování) -->
+                <Border Visibility="{Binding IsPresetEditorOpen, Converter={StaticResource BoolToVisibility}}"
+                        Background="{DynamicResource CardBackground}"
+                        BorderBrush="{DynamicResource CardBorder}"
+                        BorderThickness="1"
+                        CornerRadius="8"
+                        Padding="9,8"
+                        Margin="0,0,0,10"
+                        PreviewKeyDown="PresetEditor_PreviewKeyDown">
+                    <StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <TextBox x:Name="PresetNameTextBox"
+                                     MaxLength="20"
+                                     Text="{Binding PresetEditorName, UpdateSourceTrigger=PropertyChanged}"
+                                     Style="{StaticResource PresetTextBoxStyle}" />
+
+                            <TextBlock Grid.Column="1"
+                                       Text="{Binding PresetEditorAdjustmentPreview}"
+                                       Foreground="{DynamicResource AccentGold}"
+                                       FontSize="11"
+                                       FontWeight="SemiBold"
+                                       VerticalAlignment="Center"
+                                       Margin="8,0,0,0" />
+                        </Grid>
+
+                        <CheckBox Content="{Binding Strings.PresetEditorUpdateValues}"
+                                  IsChecked="{Binding PresetEditorUpdateValuesChecked, Mode=TwoWay}"
+                                  Visibility="{Binding IsEditingExistingPreset, Converter={StaticResource BoolToVisibility}}"
+                                  Style="{StaticResource WarmCheckBoxStyle}"
+                                  FontSize="11"
+                                  Margin="0,7,0,0" />
+
+                        <StackPanel Orientation="Horizontal"
+                                    HorizontalAlignment="Right"
+                                    Margin="0,8,0,0">
+                            <Button Content="{Binding Strings.PresetEditorCancel}"
+                                    Click="PresetEditorCancel_Click"
+                                    FontSize="11.5"
+                                    Margin="0,0,6,0"
+                                    Style="{StaticResource SubtleButtonStyle}" />
+                            <Button Content="{Binding Strings.PresetEditorSave}"
+                                    Click="PresetEditorSave_Click"
+                                    IsEnabled="{Binding CanSavePresetEditor}"
+                                    Style="{StaticResource PrimarySmallButtonStyle}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
 
                 <!-- Přepínač Zamknout k sobě -->
                 <Grid Margin="2,0,2,12">
                     <TextBlock Text="{Binding Strings.LockTogether}"
-                               Foreground="{StaticResource TextPrimary}"
+                               Foreground="{DynamicResource TextPrimary}"
                                FontSize="12.5"
                                VerticalAlignment="Center" />
                     <CheckBox IsChecked="{Binding IsSynced, Mode=TwoWay}"
@@ -419,22 +317,26 @@
                 <ItemsControl ItemsSource="{Binding Monitors}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Border Background="{StaticResource CardBackground}"
-                                    BorderBrush="{StaticResource CardBorder}"
+                            <Border Background="{DynamicResource CardBackground}"
+                                    BorderBrush="{DynamicResource CardBorder}"
                                     BorderThickness="1"
                                     CornerRadius="10"
                                     Padding="11,9"
                                     Margin="0,0,0,9">
                                 <StackPanel>
                                     <StackPanel Orientation="Horizontal" Margin="0,0,0,7">
-                                        <Border Width="13" Height="10"
-                                                CornerRadius="2"
-                                                BorderBrush="{StaticResource TextMuted}"
-                                                BorderThickness="1.2"
-                                                Margin="0,0,7,0"
-                                                VerticalAlignment="Center" />
+                                        <Path Data="M 1.5,2.5 A 1.5,1.5 0 0 1 3,1 L 13,1 A 1.5,1.5 0 0 1 14.5,2.5 L 14.5,8.5 A 1.5,1.5 0 0 1 13,10 L 3,10 A 1.5,1.5 0 0 1 1.5,8.5 Z M 5.5,12.5 L 10.5,12.5 M 8,10 L 8,12.5"
+                                              Stroke="{DynamicResource AccentGold}"
+                                              StrokeThickness="1.35"
+                                              StrokeStartLineCap="Round"
+                                              StrokeEndLineCap="Round"
+                                              Width="14"
+                                              Height="12"
+                                              Stretch="Uniform"
+                                              Margin="0,0,7,0"
+                                              VerticalAlignment="Center" />
                                         <TextBlock Text="{Binding FriendlyName}"
-                                                   Foreground="{StaticResource TextPrimary}"
+                                                   Foreground="{DynamicResource TextPrimary}"
                                                    FontSize="12"
                                                    FontWeight="SemiBold"
                                                    VerticalAlignment="Center" />
@@ -445,11 +347,11 @@
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="86" />
                                             <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="38" />
+                                            <ColumnDefinition Width="40" />
                                         </Grid.ColumnDefinitions>
 
                                         <TextBlock Text="{Binding BrightnessTitle}"
-                                                   Foreground="{StaticResource TextMuted}"
+                                                   Foreground="{DynamicResource TextMuted}"
                                                    FontSize="11.5"
                                                    VerticalAlignment="Center" />
                                         <Slider Grid.Column="1"
@@ -458,11 +360,11 @@
                                                 TickFrequency="1"
                                                 IsSnapToTickEnabled="True"
                                                 Value="{Binding BrightnessPercent, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                                Style="{StaticResource SunsetSliderStyle}"
+                                                Style="{StaticResource BrightnessSliderStyle}"
                                                 Margin="4,0,8,0" />
                                         <TextBlock Grid.Column="2"
                                                    Text="{Binding BrightnessLabel}"
-                                                   Foreground="{StaticResource TextPrimary}"
+                                                   Foreground="{DynamicResource TextPrimary}"
                                                    FontSize="11.5"
                                                    HorizontalAlignment="Right"
                                                    VerticalAlignment="Center" />
@@ -473,11 +375,11 @@
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="86" />
                                             <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="38" />
+                                            <ColumnDefinition Width="40" />
                                         </Grid.ColumnDefinitions>
 
                                         <TextBlock Text="{Binding WarmthTitle}"
-                                                   Foreground="{StaticResource TextMuted}"
+                                                   Foreground="{DynamicResource TextMuted}"
                                                    FontSize="11.5"
                                                    VerticalAlignment="Center" />
                                         <Slider Grid.Column="1"
@@ -486,11 +388,11 @@
                                                 TickFrequency="1"
                                                 IsSnapToTickEnabled="True"
                                                 Value="{Binding WarmthPercent, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                                Style="{StaticResource SunsetSliderStyle}"
+                                                Style="{StaticResource WarmthSliderStyle}"
                                                 Margin="4,0,8,0" />
                                         <TextBlock Grid.Column="2"
                                                    Text="{Binding WarmthLabel}"
-                                                   Foreground="{StaticResource TextPrimary}"
+                                                   Foreground="{DynamicResource TextPrimary}"
                                                    FontSize="11.5"
                                                    HorizontalAlignment="Right"
                                                    VerticalAlignment="Center" />
@@ -502,9 +404,9 @@
                 </ItemsControl>
 
                 <!-- Hluboké stmívání (15–100 %) -->
-                <Grid Margin="2,2,2,8">
+                <Grid Margin="2,2,2,9">
                     <TextBlock Text="{Binding Strings.DeepDimming}"
-                               Foreground="{StaticResource TextPrimary}"
+                               Foreground="{DynamicResource TextPrimary}"
                                FontSize="12"
                                VerticalAlignment="Center"
                                ToolTip="{Binding Strings.DeepDimmingTooltip}" />
@@ -517,8 +419,8 @@
 
                 <!-- Stavový proužek: vyžaduje restart Windows -->
                 <Border Visibility="{Binding IsPendingRestart, Converter={StaticResource BoolToVisibility}}"
-                        Background="#FF2B2620"
-                        BorderBrush="#FF6E5332"
+                        Background="{DynamicResource PendingBannerBackground}"
+                        BorderBrush="{DynamicResource PendingBannerBorder}"
                         BorderThickness="1"
                         CornerRadius="8"
                         Padding="10,6"
@@ -530,7 +432,7 @@
                         </Grid.ColumnDefinitions>
 
                         <TextBlock Text="{Binding Strings.DeepDimmingPendingRestart}"
-                                   Foreground="{StaticResource AccentGold}"
+                                   Foreground="{DynamicResource AccentGold}"
                                    FontSize="11.5"
                                    VerticalAlignment="Center"
                                    TextTrimming="CharacterEllipsis" />
@@ -540,7 +442,7 @@
                                 Click="RestartNowButton_Click"
                                 FontSize="11"
                                 FontWeight="SemiBold"
-                                Foreground="{StaticResource AccentGold}"
+                                Foreground="{DynamicResource AccentGold}"
                                 Style="{StaticResource SubtleButtonStyle}"
                                 Padding="8,3"
                                 Margin="8,0,0,0"
@@ -549,26 +451,28 @@
                 </Border>
 
                 <!-- Patička -->
-                <Grid Margin="2,3,0,0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
+                <Border BorderBrush="{DynamicResource SubtleBorderBrush}"
+                        BorderThickness="0,1,0,0"
+                        Padding="2,9,0,0">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
 
-                    <CheckBox Content="{Binding Strings.StartWithWindows}"
-                              IsChecked="{Binding IsAutostartEnabled, Mode=TwoWay}"
-                              Foreground="{StaticResource TextMuted}"
-                              FontSize="11.5"
-                              VerticalAlignment="Center"
-                              Cursor="Hand" />
+                        <CheckBox Content="{Binding Strings.StartWithWindows}"
+                                  IsChecked="{Binding IsAutostartEnabled, Mode=TwoWay}"
+                                  Style="{StaticResource WarmCheckBoxStyle}"
+                                  VerticalAlignment="Center" />
 
-                    <Button Grid.Column="1"
-                            Content="{Binding Strings.Exit}"
-                            Click="ExitButton_Click"
-                            FontSize="11.5"
-                            Style="{StaticResource SubtleButtonStyle}"
-                            ToolTip="{Binding Strings.ExitTooltip}" />
-                </Grid>
+                        <Button Grid.Column="1"
+                                Content="{Binding Strings.Exit}"
+                                Click="ExitButton_Click"
+                                FontSize="11.5"
+                                Style="{StaticResource SubtleButtonStyle}"
+                                ToolTip="{Binding Strings.ExitTooltip}" />
+                    </Grid>
+                </Border>
             </StackPanel>
         </StackPanel>
     </Border>

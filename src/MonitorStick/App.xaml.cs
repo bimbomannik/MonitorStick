@@ -1,9 +1,11 @@
+using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using MonitorStick.Core;
+using MonitorStick.Interop;
 using MonitorStick.Services;
 using MonitorStick.UI;
 
@@ -90,6 +92,8 @@ public partial class App : System.Windows.Application
             ScheduleSaveSettings();
         }
 
+        IReadOnlyList<Preset> initialPresets = _settings.Presets ?? BuiltInPresets.All.ToList();
+
         _viewModel = new ControlPanelViewModel(
             initialSynced: _settings.IsSynced,
             initialAlwaysOnTop: _settings.AlwaysOnTopWidget,
@@ -101,19 +105,14 @@ public partial class App : System.Windows.Application
             onSunArcChanged: OnSunArcChanged,
             strings: _strings,
             initialGammaRangeState: _gammaRangeState,
-            onExtendedRangeToggleRequested: OnExtendedRangeToggleRequested);
+            onExtendedRangeToggleRequested: OnExtendedRangeToggleRequested,
+            initialPresets: initialPresets,
+            onPresetsChanged: OnPresetsChanged);
 
         // Po startu aplikujeme hned a znovu opožděně (1,2 s / 3,5 s), aby nás nepřepsal start Windows ICM / GPU ovladače.
         ScheduleReapply();
 
-        _controlPanelWindow = new ControlPanelWindow(
-            _viewModel,
-            onPresetSelected: ApplyPreset,
-            onExitRequested: Shutdown,
-            onWidgetPositionChanged: OnWidgetPositionChanged,
-            onRestartNowRequested: OnRestartNowRequested);
-
-        _trayIconHost = new TrayIconHost(_strings, _gammaRangeState);
+        _trayIconHost = new TrayIconHost(_strings, _gammaRangeState, initialPresets);
         _trayIconHost.TogglePanelRequested += ToggleControlPanel;
         _trayIconHost.PresetSelected += ApplyPreset;
         _trayIconHost.ToggleExtendedRangeRequested += OnTrayToggleExtendedRangeRequested;
@@ -122,7 +121,7 @@ public partial class App : System.Windows.Application
 
         if (_settings.AlwaysOnTopWidget)
         {
-            _controlPanelWindow.ShowAsPopupOrWidget(_settings.WidgetLeft, _settings.WidgetTop);
+            EnsureControlPanelWindow().ShowAsPopupOrWidget(_settings.WidgetLeft, _settings.WidgetTop);
         }
     }
 
@@ -245,6 +244,20 @@ public partial class App : System.Windows.Application
 
                 await Dispatcher.InvokeAsync(RefreshMonitorsAndApply, DispatcherPriority.Normal, cancellationToken);
             }
+
+            if (!cancellationToken.IsCancellationRequested)
+            {
+                await Dispatcher.InvokeAsync(
+                    () =>
+                    {
+                        if (_controlPanelWindow is not { IsVisible: true })
+                        {
+                            ScheduleWorkingSetTrim();
+                        }
+                    },
+                    DispatcherPriority.Background,
+                    cancellationToken);
+            }
         }
         catch (OperationCanceledException)
         {
@@ -299,13 +312,17 @@ public partial class App : System.Windows.Application
 
     private void OnAlwaysOnTopChanged(bool isAlwaysOnTop)
     {
-        if (_settings is null || _controlPanelWindow is null)
+        if (_settings is null)
         {
             return;
         }
 
         _settings.AlwaysOnTopWidget = isAlwaysOnTop;
-        _controlPanelWindow.ApplyPinMode(isAlwaysOnTop, _settings.WidgetLeft, _settings.WidgetTop);
+        if (isAlwaysOnTop || _controlPanelWindow is not null)
+        {
+            EnsureControlPanelWindow().ApplyPinMode(isAlwaysOnTop, _settings.WidgetLeft, _settings.WidgetTop);
+        }
+
         ScheduleSaveSettings();
     }
 
@@ -511,6 +528,18 @@ public partial class App : System.Windows.Application
         ScheduleSaveSettings();
     }
 
+    private void OnPresetsChanged(IReadOnlyList<Preset> presets)
+    {
+        if (_settings is null)
+        {
+            return;
+        }
+
+        _settings.Presets = presets.ToList();
+        _trayIconHost?.UpdatePresets(presets);
+        ScheduleSaveSettings();
+    }
+
     private void ApplyPreset(Preset preset)
     {
         if (_displayService is null || _stateController is null)
@@ -525,25 +554,74 @@ public partial class App : System.Windows.Application
         ScheduleSaveSettings();
     }
 
+    private ControlPanelWindow EnsureControlPanelWindow()
+    {
+        if (_controlPanelWindow is not null)
+        {
+            return _controlPanelWindow;
+        }
+
+        _controlPanelWindow = new ControlPanelWindow(
+            _viewModel!,
+            onPresetSelected: ApplyPreset,
+            onExitRequested: Shutdown,
+            onWidgetPositionChanged: OnWidgetPositionChanged,
+            onRestartNowRequested: OnRestartNowRequested,
+            onHiddenToTray: ScheduleWorkingSetTrim);
+
+        return _controlPanelWindow;
+    }
+
     private void ToggleControlPanel()
     {
-        if (_controlPanelWindow is null || _settings is null)
+        if (_settings is null || _viewModel is null)
         {
             return;
         }
 
-        if (_controlPanelWindow.IsVisible)
+        if (_controlPanelWindow is { IsVisible: true } visibleWindow)
         {
-            _controlPanelWindow.Hide();
+            visibleWindow.Hide();
+            ScheduleWorkingSetTrim();
             return;
         }
 
-        if (DateTime.UtcNow - _controlPanelWindow.LastDeactivatedUtc < TimeSpan.FromMilliseconds(250))
+        if (_controlPanelWindow is not null
+            && DateTime.UtcNow - _controlPanelWindow.LastDeactivatedUtc < TimeSpan.FromMilliseconds(250))
         {
             return;
         }
 
-        _controlPanelWindow.ShowAsPopupOrWidget(_settings.WidgetLeft, _settings.WidgetTop);
+        EnsureControlPanelWindow().ShowAsPopupOrWidget(_settings.WidgetLeft, _settings.WidgetTop);
+    }
+
+    private void ScheduleWorkingSetTrim()
+    {
+        if (_isExiting)
+        {
+            return;
+        }
+
+        Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, TrimWorkingSet);
+    }
+
+    private void TrimWorkingSet()
+    {
+        if (_isExiting || _controlPanelWindow is { IsVisible: true })
+        {
+            return;
+        }
+
+        try
+        {
+            GC.Collect(2, GCCollectionMode.Optimized, blocking: false);
+            using Process currentProcess = Process.GetCurrentProcess();
+            Kernel32.SetProcessWorkingSetSize(currentProcess.Handle, new IntPtr(-1), new IntPtr(-1));
+        }
+        catch
+        {
+            // Trimování pracovní sady je jen best-effort optimalizace.
+        }
     }
 
     private void ScheduleSaveSettings()

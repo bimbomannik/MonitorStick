@@ -1,3 +1,40 @@
+# Úkoly: Custom Presets (`custom-presets`) — V1
+
+> Řazeno podle závislostí podle [plan.md](plan.md) a [SPEC-custom-presets.md](../spec/SPEC-custom-presets.md).
+
+## Vrstva 1 — Čisté jádro (`Core/`)
+
+- [x] **Task CP1:** Rozšířit `Preset` o `UseLocalizedDefaultName` a implementovat `PresetCatalog` (normalizace názvu, limit 6 presetů, clamping uložených hodnot `15–100 %`, sanitizace, tvorba/přejmenování/aktualizace) s unit testy.
+  - Acceptance: `BuiltInPresets` mají `UseLocalizedDefaultName = true`; `PresetCatalog` odmítá prázdný název, ořezává délku na 20 znaků, limituje seznam na 6 položek, deduplikuje `Id` a při přejmenování vypíná `UseLocalizedDefaultName`.
+  - Verify: `dotnet test MonitorStick.sln --verbosity normal`
+  - Files: `src/MonitorStick/Core/Preset.cs`, `tests/MonitorStick.Tests/PresetCatalogTests.cs`
+
+- [x] **Task CP2:** Upravit `AppStrings.GetPresetName` pro `UseLocalizedDefaultName` a doplnit EN / CZ texty pro správu presetů s unit testy.
+  - Acceptance: Všechny nové popisky, tooltipy a položky kontextového menu jsou definované pro `English` i `Czech`; přejmenovaný výchozí preset drží uživatelský název v obou jazycích.
+  - Verify: `dotnet test MonitorStick.sln --verbosity normal`
+  - Files: `src/MonitorStick/Core/AppStrings.cs`, `tests/MonitorStick.Tests/LocalizationTests.cs`
+
+## Vrstva 2 — Persistence (`Services/`)
+
+- [x] **Task CP3:** Přidat `List<Preset>? Presets` do `AppSettings` a implementovat zpětně kompatibilní načítání, sanitizaci a ukládání v `SettingsStore` s unit testy.
+  - Acceptance: Chybějící `Presets` v JSON zůstane `null` (zpětná kompatibilita), explicitní `[]` zůstane prázdné, vlastní presety projdou round-tripem a neplatné/nadlimitní záznamy se bezpečně sanitizují.
+  - Verify: `dotnet test MonitorStick.sln --verbosity normal`
+  - Files: `src/MonitorStick/Services/AppSettings.cs`, `src/MonitorStick/Services/SettingsStore.cs`, `tests/MonitorStick.Tests/SettingsStoreTests.cs`
+
+## Vrstva 3 — UI & integrace (`UI/`, `App.xaml.cs`)
+
+- [x] **Task CP4:** Rozšířit `ControlPanelViewModel` o `ObservableCollection<PresetItemViewModel>`, inline editor (`Add` / `Rename`), operace přidání/úpravy/aktualizace/smazání/obnovení a unit testy.
+  - Acceptance: ViewModel podporuje CRUD nad presety včetně blokace nad 6 kusů, výpočtu aktuálního stavu monitorů, správného `IsActive` v `Locked`/`Unlocked` režimu a živého překladu při změně jazyka.
+  - Verify: `dotnet test MonitorStick.sln --verbosity normal`
+  - Files: `src/MonitorStick/UI/ControlPanelViewModel.cs`, `tests/MonitorStick.Tests/ControlPanelViewModelTests.cs`
+
+- [x] **Task CP5:** Implementovat UI v `ControlPanelWindow.xaml(.cs)` (mřížka max. 2×3, tlačítko `+`, pravoklikové `ContextMenu`, inline editor), dynamické `TrayIconHost.UpdatePresets` a propojení v `App.xaml.cs` + finální build a testy.
+  - Acceptance: Všechny akce z `SPEC-custom-presets.md` fungují v panelu i Tray menu, ukládají se do `settings.json`, `dotnet build MonitorStick.sln -c Release` a `dotnet test MonitorStick.sln` projdou bez chyb.
+  - Verify: `dotnet build MonitorStick.sln -c Release` ; `dotnet test MonitorStick.sln --verbosity normal`
+  - Files: `src/MonitorStick/UI/ControlPanelWindow.xaml`, `src/MonitorStick/UI/ControlPanelWindow.xaml.cs`, `src/MonitorStick/UI/TrayIconHost.cs`, `src/MonitorStick/App.xaml.cs`
+
+---
+
 # Úkoly: Extended Brightness Range (`15–100 %`) — Delta
 
 > Řazeno podle závislostí podle [plan.md](plan.md) a [SPEC-extended-brightness-range.md](../SPEC-extended-brightness-range.md).

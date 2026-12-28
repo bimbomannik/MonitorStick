@@ -1,3 +1,56 @@
+# Implementační plán: Custom Presets (`custom-presets`) — V1
+
+> Navazuje na schválenou specifikaci [SPEC-custom-presets.md](../spec/SPEC-custom-presets.md) a mapu [capability-map.md](../spec/capability-map.md).
+
+## 1. Komponenty a jejich závislosti
+
+| Komponenta | Odpovědnost | Závislosti |
+|---|---|---|
+| `Core/Preset.cs` | Rozšíření `Preset` o `UseLocalizedDefaultName`, konstanty (`MaxPresets = 6`, `MaxNameLength = 20`) a `PresetCatalog` (normalizace názvu, clamping uložených hodnot `15–100 %`, sanitizace seznamu, tvorba/přejmenování/aktualizace). | `MonitorAdjustment`, `GammaRampCalculator` |
+| `Core/AppStrings.cs` | EN / CZ texty pro přidání (`+`), inline editor, kontextové menu presetu, obnovu výchozích a tooltip; `GetPresetName` respektuje `UseLocalizedDefaultName`. | `Preset` |
+| `Services/AppSettings.cs` & `Services/SettingsStore.cs` | Volitelné pole `List<Preset>? Presets` v `settings.json` se zpětnou kompatibilitou (`null` → výchozí 3, `[]` → prázdný seznam) a sanitizací při načtení i uložení. | `Core/Preset.cs` |
+| `UI/ControlPanelViewModel.cs` | `ObservableCollection<PresetItemViewModel>`, stav inline editoru (`Add` / `Rename`), operace přidání z aktuálního stavu, přejmenování, aktualizace z aktuálního stavu, smazání, obnova výchozích, notifikace `onPresetsChanged`. | `Core/`, `Services/` |
+| `UI/ControlPanelWindow.xaml(.cs)` | Mřížka presetů (max. 2×3) + tlačítko `+` / empty-state reset, pravoklikové `ContextMenu` na pilulce, kompaktní inline editor (`Enter` uloží, `Esc` zruší, fokus do `TextBox`). | `UI/ControlPanelViewModel.cs` |
+| `UI/TrayIconHost.cs` | Dynamická metoda `UpdatePresets(IReadOnlyList<Preset>)` přestavující položky presetů v pravoklikovém menu Tray ikony. | `Core/` |
+| `App.xaml.cs` | Načtení efektivních presetů ze `SettingsStore`, předání do ViewModelu a `TrayIconHost`, ukládání a synchronizace při `onPresetsChanged`. | `Core/`, `Services/`, `UI/` |
+
+```text
+Core/ (Preset, PresetCatalog, AppStrings)
+  ▲
+  ├── Services/ (AppSettings, SettingsStore)
+  │       ▲
+  └── UI/ (ControlPanelViewModel, ControlPanelWindow, TrayIconHost) ◄── App.xaml.cs
+```
+
+## 2. Pořadí implementace (3 vrstvy)
+
+1. **Vrstva 1 — Čisté jádro (`Core/`) + unit testy (TDD)**
+   - Rozšířit `Preset`, přidat `PresetCatalog`, upravit `AppStrings` (EN/CZ).
+   - Pokrýt unit testy v `tests/MonitorStick.Tests/`.
+2. **Vrstva 2 — Persistence (`Services/`) + unit testy**
+   - Přidat `Presets` do `AppSettings` a sanitizaci + zpětnou kompatibilitu do `SettingsStore`.
+   - Pokrýt unit testy v `SettingsStoreTests`.
+3. **Vrstva 3 — UI & integrace (`UI/`, `App.xaml.cs`) + ověření**
+   - Rozšířit `ControlPanelViewModel` (+ unit testy), `ControlPanelWindow.xaml(.cs)`, `TrayIconHost` a `App.xaml.cs`.
+   - Ověřit přes `dotnet build MonitorStick.sln -c Release` a `dotnet test MonitorStick.sln --verbosity normal`.
+
+## 3. Rizika a mitigace
+
+| Riziko | Dopad | Mitigace |
+|---|---|---|
+| Starý `settings.json` neobsahuje pole `Presets`. | Uživatel by po upgradu přišel o výchozí presety. | `AppSettings.Presets` je `null` při absenci v JSON → aplikace použije `BuiltInPresets.All`; explicitní `[]` respektuje smazání všech presetů. |
+| Zamčení hlubokého stmívání zpět na `50–100 %` by zničilo noční preset s jasem `30 %`. | Ztráta uložené hodnoty presetu. | `PresetCatalog` ukládá hodnoty v rozsahu `15–100 %`, ale aplikace a vyhodnocení `IsActive` vždy prochází přes `GammaRampCalculator.Clamp(..., isExtendedRange)`. |
+| Přejmenovaný výchozí preset (`Id = "day"`) by se po přepnutí EN/CZ vrátil na „Den/Day“. | Ztráta uživatelského názvu. | Příznak `UseLocalizedDefaultName` se při přejmenování nastaví na `false` a `AppStrings.GetPresetName` pak vrací uživatelský `DisplayName`. |
+| Nechtěné zavření ne-připnutého popupu při zadávání názvu presetu. | Špatné UX při vytváření presetu. | Použít inline editor uvnitř `ControlPanelWindow` místo modálního okna. |
+
+## 4. Ověřovací checkpointy
+
+- **Checkpoint 1 (po Vrstvě 1):** `dotnet test MonitorStick.sln` projde pro všechny testy `PresetCatalog` a `LocalizationTests`.
+- **Checkpoint 2 (po Vrstvě 2):** `dotnet test MonitorStick.sln` projde včetně `SettingsStoreTests` (legacy `null`, prázdné `[]`, sanitizace).
+- **Checkpoint 3 (po Vrstvě 3):** `dotnet build MonitorStick.sln -c Release` a `dotnet test MonitorStick.sln` projdou bez chyb; manuální ověření v běžící WPF aplikaci.
+
+---
+
 # Implementační plán: Extended Brightness Range (`15–100 %`) — Delta
 
 > Navazuje na schválenou delta specifikaci [SPEC-extended-brightness-range.md](../SPEC-extended-brightness-range.md).

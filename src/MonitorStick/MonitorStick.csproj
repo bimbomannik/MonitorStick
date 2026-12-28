@@ -3,7 +3,6 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
-    <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
 
@@ -15,4 +14,10 @@
     <RepositoryUrl>https://github.com/bimbomannik/MonitorStick</RepositoryUrl>
     <ApplicationIcon>Assets\MonitorStick.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\logo-hearth.png" />
+    <Resource Include="Assets\hero-hearth.jpg" />
+    <EmbeddedResource Include="Assets\MonitorStick.ico" LogicalName="MonitorStick.Assets.MonitorStick.ico" />
+  </ItemGroup>
 </Project>

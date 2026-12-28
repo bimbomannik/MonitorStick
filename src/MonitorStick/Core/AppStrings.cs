@@ -50,7 +50,7 @@ public sealed class AppStrings : INotifyPropertyChanged
     public string PresetEvening => IsCzech ? "Večer" : "Evening";
     public string PresetNight => IsCzech ? "Noc" : "Night";
 
-    public string LockTogether => IsCzech ? "Zamknout k sobě" : "Lock together";
+    public string LockTogether => IsCzech ? "Synchronizovat monitory" : "Sync monitors";
     public string LockTogetherTooltip => IsCzech
         ? "Ovládat všechny monitory současně"
         : "Control all monitors together";
@@ -137,9 +137,38 @@ public sealed class AppStrings : INotifyPropertyChanged
         ? "Nepodařilo se spustit restart Windows. Restartuj prosím počítač ručně."
         : "Could not start Windows restart. Please restart your PC manually.";
 
+    public string AddPresetTooltip => IsCzech
+        ? "Uložit aktuální nastavení jako preset"
+        : "Save current settings as preset";
+
+    public string AddPresetShort => IsCzech ? "+ Přidat preset" : "+ Add preset";
+    public string PresetMenuRename => IsCzech ? "Přejmenovat" : "Rename";
+    public string PresetMenuUpdateToCurrent => IsCzech ? "Aktualizovat z aktuálního stavu" : "Update to current";
+    public string PresetMenuDelete => IsCzech ? "Smazat" : "Delete";
+    public string PresetMenuRestoreDefaults => IsCzech ? "Obnovit výchozí presety" : "Restore default presets";
+    public string PresetRestoreDefaultsShort => IsCzech ? "Obnovit výchozí" : "Restore defaults";
+    public string PresetEditorSave => IsCzech ? "Uložit" : "Save";
+    public string PresetEditorCancel => IsCzech ? "Zrušit" : "Cancel";
+    public string PresetEditorUpdateValues => IsCzech
+        ? "Aktualizovat hodnoty z aktuálního stavu"
+        : "Update values to current";
+    public string PresetDefaultNewName => IsCzech ? "Preset" : "Preset";
+
+    public string FormatPresetTooltip(Preset preset)
+    {
+        ArgumentNullException.ThrowIfNull(preset);
+        string hint = IsCzech ? "Pravý klik pro úpravu" : "Right-click to edit";
+        return $"{preset.Adjustment.BrightnessPercent} % / {preset.Adjustment.WarmthPercent} % — {hint}";
+    }
+
     public string GetPresetName(Preset preset)
     {
         ArgumentNullException.ThrowIfNull(preset);
+
+        if (!preset.UseLocalizedDefaultName)
+        {
+            return preset.DisplayName;
+        }
 
         return preset.Id.ToLowerInvariant() switch
         {

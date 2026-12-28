@@ -147,6 +147,65 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.Equal(new MonitorAdjustment(50, 30), loadedLocked.Monitors[@"\\.\DISPLAY4"]);
     }
 
+    [Fact]
+    public void Load_WhenLegacyJsonOmitsPresets_LeavesPresetsNull()
+    {
+        Directory.CreateDirectory(_tempDir);
+        File.WriteAllText(_settingsPath, """{ "IsSynced": true }""");
+        var store = new SettingsStore(_settingsPath);
+
+        AppSettings loaded = store.Load();
+
+        Assert.True(loaded.IsSynced);
+        Assert.Null(loaded.Presets);
+    }
+
+    [Fact]
+    public void SaveAndLoad_WhenPresetsEmpty_PreservesEmptyList()
+    {
+        var store = new SettingsStore(_settingsPath);
+        store.Save(new AppSettings { Presets = [] });
+
+        AppSettings loaded = store.Load();
+
+        Assert.NotNull(loaded.Presets);
+        Assert.Empty(loaded.Presets);
+    }
+
+    [Fact]
+    public void SaveAndLoad_CustomPresets_RoundTripsSubFiftyBrightnessAndSanitizes()
+    {
+        var store = new SettingsStore(_settingsPath);
+        var input = new AppSettings
+        {
+            Presets =
+            [
+                BuiltInPresets.Day,
+                new Preset("night-deep", "  Night Deep  ", new MonitorAdjustment(25, 80)),
+                new Preset("NIGHT-DEEP", "Duplicate", new MonitorAdjustment(90, 10)),
+                new Preset("bad", "   ", new MonitorAdjustment(70, 20)),
+                new Preset("p3", "12345678901234567890EXTRA", new MonitorAdjustment(5, 130)),
+                new Preset("p4", "P4", new MonitorAdjustment(70, 20)),
+                new Preset("p5", "P5", new MonitorAdjustment(70, 20)),
+                new Preset("p6", "P6", new MonitorAdjustment(70, 20)),
+                new Preset("p7", "P7", new MonitorAdjustment(70, 20)),
+            ],
+        };
+
+        store.Save(input, extendedRange: false);
+        AppSettings loaded = store.Load(extendedRange: false);
+
+        Assert.NotNull(loaded.Presets);
+        Assert.Equal(PresetCatalog.MaxPresets, loaded.Presets.Count);
+        Assert.Equal("day", loaded.Presets[0].Id);
+        Assert.True(loaded.Presets[0].UseLocalizedDefaultName);
+        Assert.Equal("night-deep", loaded.Presets[1].Id);
+        Assert.Equal("Night Deep", loaded.Presets[1].DisplayName);
+        Assert.Equal(new MonitorAdjustment(25, 80), loaded.Presets[1].Adjustment);
+        Assert.Equal("12345678901234567890", loaded.Presets[2].DisplayName);
+        Assert.Equal(new MonitorAdjustment(15, 100), loaded.Presets[2].Adjustment);
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_tempDir))

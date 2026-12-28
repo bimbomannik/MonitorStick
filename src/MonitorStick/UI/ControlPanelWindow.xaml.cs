@@ -1,18 +1,22 @@
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
+using Brushes = System.Windows.Media.Brushes;
 using Color = System.Windows.Media.Color;
 using MonitorStick.Core;
+using MonitorStick.Interop;
 
 namespace MonitorStick.UI;
 
 public partial class ControlPanelWindow : Window
 {
     private const double ArcCenterX = 170.0;
-    private const double ArcBaseY = 128.0;
-    private const double ArcRadiusX = 126.0;
-    private const double ArcRadiusY = 92.0;
+    private const double ArcBaseY = 124.0;
+    private const double ArcRadiusX = 124.0;
+    private const double ArcRadiusY = 84.0;
     private const double MinArcAngle = Math.PI * 0.14;
     private const double MaxArcAngle = Math.PI * 0.86;
 
@@ -21,8 +25,14 @@ public partial class ControlPanelWindow : Window
     private readonly Action _onExitRequested;
     private readonly Action<double, double> _onWidgetPositionChanged;
     private readonly Action? _onRestartNowRequested;
+    private readonly Action? _onHiddenToTray;
     private bool _allowClose;
     private bool _isDraggingSun;
+
+    private readonly SolidColorBrush _dayAtmosphereBrush = new(Colors.Transparent);
+    private readonly GradientStop _nightAtmosphereTopStop = new(Colors.Transparent, 0.0);
+    private readonly GradientStop _nightAtmosphereBottomStop = new(Colors.Transparent, 1.0);
+    private readonly LinearGradientBrush _nightAtmosphereBrush;
 
     public DateTime LastDeactivatedUtc { get; private set; } = DateTime.MinValue;
 
@@ -31,15 +41,24 @@ public partial class ControlPanelWindow : Window
         Action<Preset> onPresetSelected,
         Action onExitRequested,
         Action<double, double> onWidgetPositionChanged,
-        Action? onRestartNowRequested = null)
+        Action? onRestartNowRequested = null,
+        Action? onHiddenToTray = null)
     {
         InitializeComponent();
+
+        _nightAtmosphereBrush = new LinearGradientBrush
+        {
+            StartPoint = new System.Windows.Point(0.5, 0.0),
+            EndPoint = new System.Windows.Point(0.5, 1.0),
+            GradientStops = [_nightAtmosphereTopStop, _nightAtmosphereBottomStop],
+        };
 
         _viewModel = viewModel;
         _onPresetSelected = onPresetSelected;
         _onExitRequested = onExitRequested;
         _onWidgetPositionChanged = onWidgetPositionChanged;
         _onRestartNowRequested = onRestartNowRequested;
+        _onHiddenToTray = onHiddenToTray;
         DataContext = viewModel;
 
         BuildSunArcGeometry();
@@ -155,34 +174,43 @@ public partial class ControlPanelWindow : Window
         Canvas.SetLeft(SunOrb, sunPos.X - SunOrb.Width / 2.0);
         Canvas.SetTop(SunOrb, sunPos.Y - SunOrb.Height / 2.0);
 
-        Canvas.SetLeft(HorizonGlow, sunPos.X - HorizonGlow.Width / 2.0);
-        Canvas.SetTop(HorizonGlow, 108);
+        // Plynulý přechod slunce do tlumeného teplého/měsíčního tónu v noci
+        double nightFactor = Math.Clamp((t - 0.55) / 0.45, 0.0, 1.0);
+        SunInnerStop.Color = LerpColor(Color.FromRgb(0xFF, 0xF5, 0xD1), Color.FromRgb(0xFF, 0xD4, 0x9B), nightFactor);
+        SunMidStop.Color = LerpColor(Color.FromRgb(0xF7, 0xBA, 0x5A), Color.FromRgb(0xDF, 0x92, 0x56), nightFactor);
+        SunOuterStop.Color = LerpColor(Color.FromRgb(0xF3, 0x9C, 0x42), Color.FromRgb(0xC0, 0x62, 0x3D), nightFactor);
+        SunGlowEffect.Color = LerpColor(Color.FromRgb(0xFF, 0xC2, 0x5C), Color.FromRgb(0xE0, 0x86, 0x4B), nightFactor);
+        SunGlowEffect.Opacity = 0.92 - 0.28 * nightFactor;
 
-        Canvas.SetLeft(Shimmer1, sunPos.X - Shimmer1.Width / 2.0);
-        Canvas.SetTop(Shimmer1, 134);
-        Canvas.SetLeft(Shimmer2, sunPos.X - Shimmer2.Width / 2.0);
-        Canvas.SetTop(Shimmer2, 141);
-        Canvas.SetLeft(Shimmer3, sunPos.X - Shimmer3.Width / 2.0);
-        Canvas.SetTop(Shimmer3, 148);
+        // Jemné hvězdy při západu a noci
+        NightStarsCanvas.Opacity = Math.Clamp((t - 0.50) / 0.50, 0.0, 1.0) * 0.85;
 
-        // Interpolace oblohy: Den (0.0) -> Západ slunce (0.5) -> Noc (1.0)
-        if (t <= 0.5)
+        // Dynamická atmosféra nad malovanou ilustrací (bez alokací brushů při tažení)
+        if (t < 0.35)
         {
-            double k = t / 0.5;
-            SkyTopStop.Color = LerpColor(Color.FromRgb(0x3B, 0x7D, 0xD8), Color.FromRgb(0x2E, 0x2A, 0x4A), k);
-            SkyMidStop.Color = LerpColor(Color.FromRgb(0x7B, 0xC3, 0xE6), Color.FromRgb(0xC6, 0x6A, 0x5A), k);
-            SkyHorizonStop.Color = LerpColor(Color.FromRgb(0xFF, 0xE5, 0xA6), Color.FromRgb(0xF4, 0xA9, 0x62), k);
-            OceanTopStop.Color = LerpColor(Color.FromRgb(0x36, 0x74, 0x9C), Color.FromRgb(0x6D, 0x44, 0x54), k);
-            OceanBottomStop.Color = LerpColor(Color.FromRgb(0x1D, 0x3D, 0x5C), Color.FromRgb(0x26, 0x23, 0x38), k);
+            double k = (0.35 - t) / 0.35;
+            byte alpha = (byte)Math.Round(k * 0.16 * 255.0);
+            _dayAtmosphereBrush.Color = Color.FromArgb(alpha, 0xFF, 0xF0, 0xC8);
+            if (!ReferenceEquals(SkyAtmosphereOverlay.Fill, _dayAtmosphereBrush))
+            {
+                SkyAtmosphereOverlay.Fill = _dayAtmosphereBrush;
+            }
         }
-        else
+        else if (t > 0.55)
         {
-            double k = (t - 0.5) / 0.5;
-            SkyTopStop.Color = LerpColor(Color.FromRgb(0x2E, 0x2A, 0x4A), Color.FromRgb(0x13, 0x16, 0x29), k);
-            SkyMidStop.Color = LerpColor(Color.FromRgb(0xC6, 0x6A, 0x5A), Color.FromRgb(0x28, 0x22, 0x46), k);
-            SkyHorizonStop.Color = LerpColor(Color.FromRgb(0xF4, 0xA9, 0x62), Color.FromRgb(0x52, 0x36, 0x5E), k);
-            OceanTopStop.Color = LerpColor(Color.FromRgb(0x6D, 0x44, 0x54), Color.FromRgb(0x27, 0x21, 0x3C), k);
-            OceanBottomStop.Color = LerpColor(Color.FromRgb(0x26, 0x23, 0x38), Color.FromRgb(0x12, 0x14, 0x22), k);
+            double k = (t - 0.55) / 0.45;
+            byte topAlpha = (byte)Math.Round(k * 0.62 * 255.0);
+            byte bottomAlpha = (byte)Math.Round(k * 0.40 * 255.0);
+            _nightAtmosphereTopStop.Color = Color.FromArgb(topAlpha, 0x10, 0x0A, 0x16);
+            _nightAtmosphereBottomStop.Color = Color.FromArgb(bottomAlpha, 0x1C, 0x0C, 0x12);
+            if (!ReferenceEquals(SkyAtmosphereOverlay.Fill, _nightAtmosphereBrush))
+            {
+                SkyAtmosphereOverlay.Fill = _nightAtmosphereBrush;
+            }
+        }
+        else if (!ReferenceEquals(SkyAtmosphereOverlay.Fill, Brushes.Transparent))
+        {
+            SkyAtmosphereOverlay.Fill = Brushes.Transparent;
         }
     }
 
@@ -284,15 +312,29 @@ public partial class ControlPanelWindow : Window
         Matrix fromDevice = source?.CompositionTarget?.TransformFromDevice ?? Matrix.Identity;
 
         System.Windows.Point devicePoint = toDevice.Transform(new System.Windows.Point(dipCenterX, dipCenterY));
-        var screen = System.Windows.Forms.Screen.FromPoint(
-            new System.Drawing.Point((int)Math.Round(devicePoint.X), (int)Math.Round(devicePoint.Y)));
+        var pt = new User32.POINT
+        {
+            X = (int)Math.Round(devicePoint.X),
+            Y = (int)Math.Round(devicePoint.Y),
+        };
 
-        if (screen is null)
+        IntPtr hMonitor = User32.MonitorFromPoint(pt, User32.MONITOR_DEFAULTTONEAREST);
+        if (hMonitor == IntPtr.Zero)
         {
             return SystemParameters.WorkArea;
         }
 
-        System.Drawing.Rectangle wa = screen.WorkingArea;
+        var monitorInfo = new User32.MONITORINFO
+        {
+            cbSize = (uint)Marshal.SizeOf<User32.MONITORINFO>(),
+        };
+
+        if (!User32.GetMonitorInfo(hMonitor, ref monitorInfo))
+        {
+            return SystemParameters.WorkArea;
+        }
+
+        User32.RECT wa = monitorInfo.rcWork;
         System.Windows.Point topLeft = fromDevice.Transform(new System.Windows.Point(wa.Left, wa.Top));
         System.Windows.Point bottomRight = fromDevice.Transform(new System.Windows.Point(wa.Right, wa.Bottom));
         return new Rect(topLeft, bottomRight);
@@ -341,9 +383,88 @@ public partial class ControlPanelWindow : Window
         }
     }
 
+    private void AddPresetButton_Click(object sender, RoutedEventArgs e)
+    {
+        _viewModel.BeginAddPreset();
+        FocusPresetNameTextBox();
+    }
+
+    private void PresetMenuRename_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is System.Windows.Controls.MenuItem { Tag: Preset preset })
+        {
+            _viewModel.BeginEditPreset(preset);
+            FocusPresetNameTextBox();
+        }
+    }
+
+    private void PresetMenuUpdateToCurrent_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is System.Windows.Controls.MenuItem { Tag: Preset preset })
+        {
+            _viewModel.UpdatePresetToCurrent(preset);
+        }
+    }
+
+    private void PresetMenuDelete_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is System.Windows.Controls.MenuItem { Tag: Preset preset })
+        {
+            _viewModel.DeletePreset(preset);
+        }
+    }
+
+    private void PresetMenuRestoreDefaults_Click(object sender, RoutedEventArgs e)
+    {
+        _viewModel.RestoreDefaultPresets();
+    }
+
+    private void RestoreDefaultPresetsButton_Click(object sender, RoutedEventArgs e)
+    {
+        _viewModel.RestoreDefaultPresets();
+    }
+
+    private void PresetEditorSave_Click(object sender, RoutedEventArgs e)
+    {
+        _viewModel.CommitPresetEditor();
+    }
+
+    private void PresetEditorCancel_Click(object sender, RoutedEventArgs e)
+    {
+        _viewModel.CancelPresetEditor();
+    }
+
+    private void PresetEditor_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape)
+        {
+            e.Handled = true;
+            _viewModel.CancelPresetEditor();
+        }
+        else if (e.Key == Key.Enter && ReferenceEquals(e.OriginalSource, PresetNameTextBox))
+        {
+            e.Handled = true;
+            _viewModel.CommitPresetEditor();
+        }
+    }
+
+    private void FocusPresetNameTextBox()
+    {
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+        {
+            if (_viewModel.IsPresetEditorOpen)
+            {
+                PresetNameTextBox.Focus();
+                PresetNameTextBox.SelectAll();
+            }
+        });
+    }
+
     private void CloseButton_Click(object sender, RoutedEventArgs e)
     {
+        _viewModel.CancelPresetEditor();
         Hide();
+        _onHiddenToTray?.Invoke();
     }
 
     private void RestartNowButton_Click(object sender, RoutedEventArgs e)
@@ -360,8 +481,10 @@ public partial class ControlPanelWindow : Window
     {
         if (!_viewModel.IsAlwaysOnTop && IsVisible)
         {
+            _viewModel.CancelPresetEditor();
             LastDeactivatedUtc = DateTime.UtcNow;
             Hide();
+            _onHiddenToTray?.Invoke();
         }
     }
 
@@ -371,6 +494,7 @@ public partial class ControlPanelWindow : Window
         {
             e.Cancel = true;
             Hide();
+            _onHiddenToTray?.Invoke();
         }
     }
 }

@@ -18,7 +18,9 @@ public sealed class PresetItemViewModel : INotifyPropertyChanged
     }
 
     public Preset Preset { get; }
+    public AppStrings Strings => _strings;
     public string DisplayName => _strings.GetPresetName(Preset);
+    public string TooltipText => _strings.FormatPresetTooltip(Preset);
 
     public bool IsActive
     {
@@ -38,6 +40,7 @@ public sealed class PresetItemViewModel : INotifyPropertyChanged
     public void RefreshLocalizedLabels()
     {
         OnPropertyChanged(nameof(DisplayName));
+        OnPropertyChanged(nameof(TooltipText));
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -208,6 +211,7 @@ public sealed class ControlPanelViewModel : INotifyPropertyChanged, IDisposable
     private readonly Action<bool> _onAutostartChanged;
     private readonly Action<double> _onSunArcChanged;
     private readonly Action<bool>? _onExtendedRangeToggleRequested;
+    private readonly Action<IReadOnlyList<Preset>>? _onPresetsChanged;
 
     private bool _isSynced;
     private bool _isAlwaysOnTop;
@@ -216,6 +220,12 @@ public sealed class ControlPanelViewModel : INotifyPropertyChanged, IDisposable
     private bool _isGammaRangeBusy;
     private double _sunProgress;
     private int _suppressNotificationDepth;
+    private bool _isPresetEditorOpen;
+    private bool _isEditingExistingPreset;
+    private string? _editingPresetId;
+    private MonitorAdjustment _editingOriginalAdjustment;
+    private string _presetEditorName = string.Empty;
+    private bool _presetEditorUpdateValuesChecked;
 
     public ControlPanelViewModel(
         bool initialSynced,
@@ -228,7 +238,9 @@ public sealed class ControlPanelViewModel : INotifyPropertyChanged, IDisposable
         Action<double> onSunArcChanged,
         AppStrings? strings = null,
         GammaRangeState initialGammaRangeState = GammaRangeState.Locked,
-        Action<bool>? onExtendedRangeToggleRequested = null)
+        Action<bool>? onExtendedRangeToggleRequested = null,
+        IReadOnlyList<Preset>? initialPresets = null,
+        Action<IReadOnlyList<Preset>>? onPresetsChanged = null)
     {
         Strings = strings ?? new AppStrings(AppLanguage.English);
         Strings.LanguageChanged += OnLanguageChanged;
@@ -243,15 +255,304 @@ public sealed class ControlPanelViewModel : INotifyPropertyChanged, IDisposable
         _onAutostartChanged = onAutostartChanged;
         _onSunArcChanged = onSunArcChanged;
         _onExtendedRangeToggleRequested = onExtendedRangeToggleRequested;
+        _onPresetsChanged = onPresetsChanged;
 
-        Presets = BuiltInPresets.All.Select(p => new PresetItemViewModel(p, Strings)).ToList();
+        IEnumerable<Preset> seedPresets = initialPresets is null
+            ? BuiltInPresets.All
+            : PresetCatalog.Sanitize(initialPresets);
+        foreach (Preset preset in seedPresets)
+        {
+            Presets.Add(new PresetItemViewModel(preset, Strings));
+        }
     }
 
     public AppStrings Strings { get; }
 
     public ObservableCollection<MonitorItemViewModel> Monitors { get; } = [];
 
-    public IReadOnlyList<PresetItemViewModel> Presets { get; }
+    public ObservableCollection<PresetItemViewModel> Presets { get; } = [];
+
+    public bool CanAddPreset => Presets.Count < PresetCatalog.MaxPresets;
+    public bool HasNoPresets => Presets.Count == 0;
+
+    public bool IsPresetEditorOpen
+    {
+        get => _isPresetEditorOpen;
+        private set
+        {
+            if (_isPresetEditorOpen == value)
+            {
+                return;
+            }
+
+            _isPresetEditorOpen = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public bool IsEditingExistingPreset
+    {
+        get => _isEditingExistingPreset;
+        private set
+        {
+            if (_isEditingExistingPreset == value)
+            {
+                return;
+            }
+
+            _isEditingExistingPreset = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string PresetEditorName
+    {
+        get => _presetEditorName;
+        set
+        {
+            string next = value ?? string.Empty;
+            if (_presetEditorName == next)
+            {
+                return;
+            }
+
+            _presetEditorName = next;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(CanSavePresetEditor));
+        }
+    }
+
+    public bool PresetEditorUpdateValuesChecked
+    {
+        get => _presetEditorUpdateValuesChecked;
+        set
+        {
+            if (_presetEditorUpdateValuesChecked == value)
+            {
+                return;
+            }
+
+            _presetEditorUpdateValuesChecked = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(PresetEditorAdjustmentPreview));
+        }
+    }
+
+    public bool CanSavePresetEditor => PresetCatalog.NormalizeName(_presetEditorName) is not null;
+
+    public string PresetEditorAdjustmentPreview
+    {
+        get
+        {
+            MonitorAdjustment preview = _isEditingExistingPreset && !_presetEditorUpdateValuesChecked
+                ? _editingOriginalAdjustment
+                : GetCurrentAverageAdjustment();
+            return $"{preview.BrightnessPercent} % / {preview.WarmthPercent} %";
+        }
+    }
+
+    public IReadOnlyList<Preset> GetPresetSnapshot() => Presets.Select(p => p.Preset).ToList();
+
+    public void BeginAddPreset()
+    {
+        if (!CanAddPreset)
+        {
+            return;
+        }
+
+        _editingPresetId = null;
+        _editingOriginalAdjustment = GetCurrentAverageAdjustment();
+        IsEditingExistingPreset = false;
+        PresetEditorUpdateValuesChecked = false;
+        PresetEditorName = $"{Strings.PresetDefaultNewName} {Presets.Count + 1}";
+        IsPresetEditorOpen = true;
+        OnPropertyChanged(nameof(PresetEditorAdjustmentPreview));
+    }
+
+    public void BeginEditPreset(Preset preset)
+    {
+        ArgumentNullException.ThrowIfNull(preset);
+        PresetItemViewModel? item = Presets.FirstOrDefault(p =>
+            string.Equals(p.Preset.Id, preset.Id, StringComparison.OrdinalIgnoreCase));
+        if (item is null)
+        {
+            return;
+        }
+
+        _editingPresetId = item.Preset.Id;
+        _editingOriginalAdjustment = item.Preset.Adjustment;
+        IsEditingExistingPreset = true;
+        PresetEditorUpdateValuesChecked = false;
+        PresetEditorName = item.DisplayName;
+        IsPresetEditorOpen = true;
+        OnPropertyChanged(nameof(PresetEditorAdjustmentPreview));
+    }
+
+    public bool CommitPresetEditor()
+    {
+        if (!IsPresetEditorOpen)
+        {
+            return false;
+        }
+
+        string? normalizedName = PresetCatalog.NormalizeName(PresetEditorName);
+        if (normalizedName is null)
+        {
+            return false;
+        }
+
+        if (IsEditingExistingPreset && _editingPresetId is not null)
+        {
+            int index = FindPresetIndex(_editingPresetId);
+            if (index < 0)
+            {
+                CancelPresetEditor();
+                return false;
+            }
+
+            Preset updated = PresetCatalog.Rename(Presets[index].Preset, normalizedName);
+            if (PresetEditorUpdateValuesChecked)
+            {
+                updated = PresetCatalog.UpdateAdjustment(updated, GetCurrentAverageAdjustment());
+            }
+
+            Presets[index] = new PresetItemViewModel(updated, Strings);
+        }
+        else
+        {
+            if (!CanAddPreset)
+            {
+                CancelPresetEditor();
+                return false;
+            }
+
+            Preset created = PresetCatalog.CreateCustom(normalizedName, GetCurrentAverageAdjustment());
+            Presets.Add(new PresetItemViewModel(created, Strings));
+        }
+
+        CancelPresetEditor();
+        NotifyPresetCollectionChanged();
+        return true;
+    }
+
+    public void CancelPresetEditor()
+    {
+        _editingPresetId = null;
+        IsPresetEditorOpen = false;
+        IsEditingExistingPreset = false;
+        PresetEditorUpdateValuesChecked = false;
+        PresetEditorName = string.Empty;
+        OnPropertyChanged(nameof(PresetEditorAdjustmentPreview));
+    }
+
+    public void UpdatePresetToCurrent(Preset preset)
+    {
+        ArgumentNullException.ThrowIfNull(preset);
+        int index = FindPresetIndex(preset.Id);
+        if (index < 0)
+        {
+            return;
+        }
+
+        Preset updated = PresetCatalog.UpdateAdjustment(Presets[index].Preset, GetCurrentAverageAdjustment());
+        Presets[index] = new PresetItemViewModel(updated, Strings);
+        if (string.Equals(_editingPresetId, updated.Id, StringComparison.OrdinalIgnoreCase))
+        {
+            _editingOriginalAdjustment = updated.Adjustment;
+            OnPropertyChanged(nameof(PresetEditorAdjustmentPreview));
+        }
+
+        NotifyPresetCollectionChanged();
+    }
+
+    public void DeletePreset(Preset preset)
+    {
+        ArgumentNullException.ThrowIfNull(preset);
+        int index = FindPresetIndex(preset.Id);
+        if (index < 0)
+        {
+            return;
+        }
+
+        string removedId = Presets[index].Preset.Id;
+        Presets.RemoveAt(index);
+        if (string.Equals(_editingPresetId, removedId, StringComparison.OrdinalIgnoreCase))
+        {
+            CancelPresetEditor();
+        }
+
+        NotifyPresetCollectionChanged();
+    }
+
+    public void RestoreDefaultPresets()
+    {
+        CancelPresetEditor();
+        Presets.Clear();
+        foreach (Preset preset in BuiltInPresets.All)
+        {
+            Presets.Add(new PresetItemViewModel(preset, Strings));
+        }
+
+        NotifyPresetCollectionChanged();
+    }
+
+    private int FindPresetIndex(string presetId)
+    {
+        for (int i = 0; i < Presets.Count; i++)
+        {
+            if (string.Equals(Presets[i].Preset.Id, presetId, StringComparison.OrdinalIgnoreCase))
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    private MonitorAdjustment GetCurrentAverageAdjustment()
+    {
+        bool extendedActive = _gammaRangeState.IsExtendedActive();
+        if (Monitors.Count == 0)
+        {
+            return GammaRampCalculator.Clamp(new MonitorAdjustment(100, 0), extendedActive);
+        }
+
+        int avgBrightness = (int)Math.Round(Monitors.Average(m => m.BrightnessPercent));
+        int avgWarmth = (int)Math.Round(Monitors.Average(m => m.WarmthPercent));
+        return GammaRampCalculator.Clamp(new MonitorAdjustment(avgBrightness, avgWarmth), extendedActive);
+    }
+
+    private void NotifyPresetCollectionChanged()
+    {
+        OnPropertyChanged(nameof(CanAddPreset));
+        OnPropertyChanged(nameof(HasNoPresets));
+        UpdatePresetActiveStates();
+        _onPresetsChanged?.Invoke(GetPresetSnapshot());
+    }
+
+    private void UpdatePresetActiveStates()
+    {
+        if (Monitors.Count == 0)
+        {
+            foreach (PresetItemViewModel presetVm in Presets)
+            {
+                presetVm.IsActive = false;
+            }
+
+            return;
+        }
+
+        bool extendedActive = _gammaRangeState.IsExtendedActive();
+        var currentAdjustments = Monitors
+            .Select(m => new MonitorAdjustment(m.BrightnessPercent, m.WarmthPercent))
+            .ToList();
+
+        foreach (PresetItemViewModel presetVm in Presets)
+        {
+            var expected = GammaRampCalculator.Clamp(presetVm.Preset.Adjustment, extendedActive);
+            presetVm.IsActive = currentAdjustments.All(a => a == expected);
+        }
+    }
 
     public double SunProgress
     {
@@ -396,6 +697,11 @@ public sealed class ControlPanelViewModel : INotifyPropertyChanged, IDisposable
             }
 
             OnPropertyChanged(nameof(IsExtendedRangeToggleChecked));
+            UpdatePresetActiveStates();
+            if (IsPresetEditorOpen)
+            {
+                OnPropertyChanged(nameof(PresetEditorAdjustmentPreview));
+            }
         }
         finally
         {
@@ -513,34 +819,36 @@ public sealed class ControlPanelViewModel : INotifyPropertyChanged, IDisposable
 
     private void UpdateDerivedVisualState(Func<string, MonitorAdjustment> getAdjustment, bool updateSunProgress = true)
     {
+        UpdatePresetActiveStates();
+
         if (Monitors.Count == 0)
         {
-            foreach (var presetVm in Presets)
-            {
-                presetVm.IsActive = false;
-            }
-
             return;
-        }
-
-        var currentAdjustments = Monitors.Select(m => getAdjustment(m.DeviceName)).ToList();
-
-        bool extendedActive = _gammaRangeState.IsExtendedActive();
-        foreach (var presetVm in Presets)
-        {
-            var expected = GammaRampCalculator.Clamp(presetVm.Preset.Adjustment, extendedActive);
-            presetVm.IsActive = currentAdjustments.All(a => a == expected);
         }
 
         if (updateSunProgress)
         {
-            double avgBrightness = currentAdjustments.Average(a => a.BrightnessPercent);
-            double avgWarmth = currentAdjustments.Average(a => a.WarmthPercent);
+            double brightnessSum = 0.0;
+            double warmthSum = 0.0;
+            for (int i = 0; i < Monitors.Count; i++)
+            {
+                MonitorAdjustment adjustment = getAdjustment(Monitors[i].DeviceName);
+                brightnessSum += adjustment.BrightnessPercent;
+                warmthSum += adjustment.WarmthPercent;
+            }
+
+            double avgBrightness = brightnessSum / Monitors.Count;
+            double avgWarmth = warmthSum / Monitors.Count;
 
             double brightnessSpan = 100.0 - MinBrightnessPercent;
             double brightnessFactor = (100.0 - avgBrightness) / brightnessSpan;
             double warmthFactor = avgWarmth / 75.0;
             SunProgress = Math.Clamp(0.65 * brightnessFactor + 0.35 * warmthFactor, 0.0, 1.0);
+        }
+
+        if (IsPresetEditorOpen)
+        {
+            OnPropertyChanged(nameof(PresetEditorAdjustmentPreview));
         }
     }
 

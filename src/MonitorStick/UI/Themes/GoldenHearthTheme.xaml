@@ -1,0 +1,72 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Golden Hearth paleta (teplý ořech & med) -->
+    <SolidColorBrush x:Key="PanelBackground" Color="#F7241A15" />
+    <SolidColorBrush x:Key="HeaderBackground" Color="#FF2C201A" />
+    <SolidColorBrush x:Key="HeaderBorderBrush" Color="#18FFE0AF" />
+    <SolidColorBrush x:Key="CardBackground" Color="#FF33251E" />
+    <SolidColorBrush x:Key="CardBorder" Color="#FF523B2E" />
+    <SolidColorBrush x:Key="PendingBannerBackground" Color="#FF36241B" />
+    <SolidColorBrush x:Key="PendingBannerBorder" Color="#FF8A5C38" />
+    <SolidColorBrush x:Key="SubtleBorderBrush" Color="#14FFE0AF" />
+
+    <LinearGradientBrush x:Key="HeroBottomFadeBrush" StartPoint="0.5,0" EndPoint="0.5,1">
+        <GradientStop Color="#00241A15" Offset="0.0" />
+        <GradientStop Color="#FF241A15" Offset="1.0" />
+    </LinearGradientBrush>
+
+    <!-- Tlačítka a ovladače -->
+    <SolidColorBrush x:Key="ButtonBackground" Color="#FF36271F" />
+    <SolidColorBrush x:Key="ButtonBorder" Color="#FF5A4133" />
+    <SolidColorBrush x:Key="ButtonHoverBackground" Color="#FF443127" />
+    <SolidColorBrush x:Key="ButtonHoverBorder" Color="#FF735340" />
+    <SolidColorBrush x:Key="SubtleHoverBackground" Color="#FF3D2C23" />
+    <SolidColorBrush x:Key="PinHoverBackground" Color="#FF423026" />
+    <SolidColorBrush x:Key="PinCheckedBackground" Color="#FF4A3321" />
+    <SolidColorBrush x:Key="AddButtonBackground" Color="#FF2E221B" />
+    <SolidColorBrush x:Key="AddButtonBorder" Color="#FF4E392D" />
+
+    <!-- Kontextové menu a vstup -->
+    <SolidColorBrush x:Key="ContextMenuBackground" Color="#FF2B201A" />
+    <SolidColorBrush x:Key="ContextMenuBorder" Color="#FF4E392D" />
+    <SolidColorBrush x:Key="InputBackground" Color="#FF211813" />
+    <SolidColorBrush x:Key="InputBorder" Color="#FF5E4537" />
+
+    <!-- Přepínač a checkbox -->
+    <SolidColorBrush x:Key="ControlTrackBackground" Color="#FF433128" />
+    <SolidColorBrush x:Key="ControlTrackBorder" Color="#FF5E4537" />
+    <SolidColorBrush x:Key="ControlTrackHoverBorder" Color="#FF85624D" />
+    <SolidColorBrush x:Key="ToggleKnobBrush" Color="#FFEAD9C8" />
+
+    <!-- Text a akcenty -->
+    <SolidColorBrush x:Key="AccentGold" Color="#FFF5B958" />
+    <SolidColorBrush x:Key="AccentHighlightBorder" Color="#FFFFE0A3" />
+    <SolidColorBrush x:Key="AccentForeground" Color="#FF21150F" />
+    <SolidColorBrush x:Key="TextPrimary" Color="#FFFAF0E4" />
+    <SolidColorBrush x:Key="TextMuted" Color="#FFC7AE98" />
+
+    <LinearGradientBrush x:Key="WarmGlowBrush" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Color="#FFF5C368" Offset="0" />
+        <GradientStop Color="#FFDF7641" Offset="1" />
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="BrightnessGlowBrush" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Color="#FFF8D589" Offset="0" />
+        <GradientStop Color="#FFF0AE52" Offset="1" />
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="WarmthGlowBrush" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Color="#FFEC924B" Offset="0" />
+        <GradientStop Color="#FFD45D36" Offset="1" />
+    </LinearGradientBrush>
+
+    <!-- Posuvníky -->
+    <SolidColorBrush x:Key="SliderTrackBackground" Color="#FF463329" />
+    <SolidColorBrush x:Key="SliderThumbFill" Color="#FF33251E" />
+    <SolidColorBrush x:Key="BrightnessThumbStroke" Color="#FFF8D080" />
+    <SolidColorBrush x:Key="BrightnessThumbCore" Color="#FFFFE8B0" />
+    <SolidColorBrush x:Key="WarmthThumbStroke" Color="#FFEC924B" />
+    <SolidColorBrush x:Key="WarmthThumbCore" Color="#FFFFD2A6" />
+
+</ResourceDictionary>

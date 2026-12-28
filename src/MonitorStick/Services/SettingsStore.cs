@@ -49,6 +49,7 @@ public sealed class SettingsStore
             parsed.WidgetLeft = SanitizeCoordinate(parsed.WidgetLeft);
             parsed.WidgetTop = SanitizeCoordinate(parsed.WidgetTop);
             parsed.Language = SanitizeLanguage(parsed.Language);
+            parsed.Presets = parsed.Presets is null ? null : PresetCatalog.Sanitize(parsed.Presets);
             parsed.Monitors = NormalizeMonitors(parsed.Monitors, extendedRange);
             return parsed;
         }
@@ -78,6 +79,7 @@ public sealed class SettingsStore
                 WidgetTop = SanitizeCoordinate(settings.WidgetTop),
                 Language = SanitizeLanguage(settings.Language),
                 PendingGammaUnlockUtc = settings.PendingGammaUnlockUtc,
+                Presets = settings.Presets is null ? null : PresetCatalog.Sanitize(settings.Presets),
                 Monitors = NormalizeMonitors(settings.Monitors, extendedRange),
             };
 

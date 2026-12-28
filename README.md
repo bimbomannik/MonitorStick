@@ -2,10 +2,10 @@
 
 **Dim any Windows monitor without DDC/CI. Go darker than Windows allows, with a real blue-light filter.**
 
-[![Download Latest](https://img.shields.io/badge/Download-Latest%20Release%20(.exe)-F4B860?style=for-the-badge)](https://github.com/bimbomannik/MonitorStick/releases/latest)
-![Windows 10/11 x64](https://img.shields.io/badge/Windows-10%20%2F%2011%20(x64)-2E3547?style=for-the-badge)
-![Portable](https://img.shields.io/badge/Portable-No%20.NET%20Required-2E3547?style=for-the-badge)
-![License: MIT](https://img.shields.io/badge/License-MIT-2E3547?style=for-the-badge)
+[![Download Latest](https://img.shields.io/badge/Download-Latest%20Release%20(.exe)-F5B958?style=for-the-badge)](https://github.com/bimbomannik/MonitorStick/releases/latest)
+![Windows 10/11 x64](https://img.shields.io/badge/Windows-10%20%2F%2011%20(x64)-33251E?style=for-the-badge)
+![Portable](https://img.shields.io/badge/Portable-No%20.NET%20Required-33251E?style=for-the-badge)
+![License: MIT](https://img.shields.io/badge/License-MIT-33251E?style=for-the-badge)
 
 ![MonitorStick demo](docs/media/hero-demo.gif)
 
@@ -67,7 +67,7 @@ Drop docs/media/deep-dimming-toggle.png (screenshot of the toggle + "Restart Win
 
 - **System tray popup & pinned widget:** Click the tray icon for quick adjustments, or click *Pin* for an always-on-top floating widget that remembers its monitor and position.
 - **Interactive sun-arc control:** Drag the sun from east to west to smoothly shift brightness, warmth, and the sky gradient. Automatically spans `15–100%` once unlocked.
-- **Per-monitor sliders + *Lock together* sync:** Control each screen individually or sync them together. Newly connected monitors align automatically when sync is on.
+- **Per-monitor sliders + *Sync monitors* toggle:** Control each screen individually or sync them together. Newly connected monitors align automatically when sync is on.
 - **3 quick presets:** **Day** (`100%` brightness / `0%` warmth), **Evening** (`75%` / `40%`), **Night** (`60%` / `40%`).
 - **Stays applied after wake and unlock:** Reapplies your settings automatically after sleep resume, session unlock, and display changes (with delayed retries at `1.2 s` and `3.5 s` so GPU drivers do not overwrite your gamma ramp).
 - **Safe exit & atomic settings:** Saves settings to `%AppData%\MonitorStick\settings.json` and restores your original gamma ramps cleanly on quit.
